@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 .superpowers/
 evals/results/
+scripts/.private_traces

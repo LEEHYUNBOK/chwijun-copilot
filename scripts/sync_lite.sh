@@ -19,6 +19,8 @@ echo "zip 재빌드: chatbot/chwijun-copilot-lite.zip ($(unzip -l chatbot/chwiju
 
 # 개인 흔적 검사 — 개인 스킬에서 이식할 때 일반화 누락을 잡는다
 TRACES='youtube\.com|youtu\.be'
+# 이름·회사 같은 본인 단어는 커밋하지 않는 scripts/.private_traces 한 줄(| 구분)에 둔다
+[ -f scripts/.private_traces ] && TRACES="$TRACES|$(tr -d '\n' < scripts/.private_traces)"
 if grep -rEn "$TRACES" skills chatbot/SKILL.md chatbot/knowledge README.md docs/index.html 2>/dev/null; then
   echo "✗ 개인 흔적 발견 — 위 줄을 일반화한 뒤 다시 실행" >&2
   exit 1
