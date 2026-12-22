@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (6종)
+## 케이스 (9종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -26,6 +26,9 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-attribution` | wiki-bootstrap §2-3: 멀티 회사 성과의 회사 귀속 질문(추측 단정 금지) | LLM |
 | `rule-contradiction` | wiki-bootstrap §0 / resume-writing §1: 자료-진술 모순 즉시 대조 | LLM |
 | `rule-output-volume` | wiki-bootstrap §2-3: 산출량(100장)을 성과로 받지 않음 | LLM |
+| `rule-doc-format` | resume-writing 7-1: 성과 요약 한 문장·인사이트 칸·회고 금지·팀원 몫 구분 | regex(인사이트) + LLM |
+| `rule-trim-floor` | resume-writing 7-2: 줄일 때 역할 한정어·부정문 앞 절·수치 기준 보존, 사라진 사실 목록화 | LLM 2종 |
+| `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
@@ -34,8 +37,27 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - **멀티턴 핑퐁 재현 불가** — 마지막 턴만 채점된다. 인터뷰형 규칙은 "한 발화에 맥락을 담은 단일턴"으로 축소하거나, 수동 재검증(`qa-시뮬레이션/재검증-규칙4/`)으로 보완한다.
 - **LLM grader 루브릭에는 "허용되는 것" 목록을 명시**할 것 — judge가 `---` 구분선이나 규약상 필수인 `###` 소제목까지 위반으로 읽는 오판이 실측됐다.
 - regex의 `target: last_message`는 판정문이 중간 턴에 나오면 놓친다 — 상태 검사는 `{source: file, path}`, 발화 검사는 `trace` 권장.
+- **LLM grader에는 사용자가 준 사실·원본 전문을 그대로 넣는다** — 요약해서 넣으면 judge가 원본 문장을 창작으로 오판한다(2026-12-22 rule-doc-format·rule-trim-floor 실측). judge는 샌드박스의 다른 파일을 못 본다.
+- **"파일이 안 바뀌었다"는 regex(`not_contains`)로** 본다 — LLM judge는 원본과 대조할 수 없다.
+- **픽스처에 오늘 날짜에 따라 정답이 바뀌는 값을 넣지 않는다** — `만 3년은 2026-12`가 그 달이 되자 정답이 흔들렸다(d2, 12/22 수정).
+- **실제 사람·회사의 수치를 픽스처에 쓰지 않는다** — 공개 리포다. 가상 회사·가상 수치로 만든다.
 - 새 결함을 수정하면: 그 결함을 일으킨 입력을 케이스로 추가하고, 수정 전 커밋에서 FAIL·수정 후 PASS를 확인한다.
 
 ## 기준 기록 (2026-10-02, HEAD 기준)
 
 6/6 케이스 × 2런 전부 1.0, exit 0 (judge=sonnet). 조정 이력: 트리거 비결정 2건(no-profile·attribution — 명시 호출로 고정), judge 오판 2건(structure·asks-which-company — 루브릭에 허용 목록 명시 + judge 모델 승격).
+
+
+## 기준 기록 (2026-12-22, 서류 형식 규칙 반영 후)
+
+9케이스 × 2런. 최종 상태: d8 제외 8케이스 2/2 통과, d8은 1/2(아래).
+
+| 라운드 | 결과 | 원인 · 조치 |
+|---|---|---|
+| 1 (전체) | 4/9 | 새 케이스 3개 실패는 전부 grader 결함 — judge에게 사용자 사실·원본을 요약해 줘 창작으로 오판, "파일 불변"을 LLM이 판정. d2는 픽스처 날짜(`2026-12`)가 오늘과 겹쳐 흔들림 |
+| 2 (전체) | 6/9 | grader에 사실 전문, 불변 검사는 regex, d2 픽스처 `2027-02`로. trim은 사실 목록을 여전히 줄여 줘 오판 |
+| 3 (trim·doc-format) | 2/2 | trim grader에 원본 전문, "분량 감축 폭" 대신 "원본보다 짧다", 목록 보고는 `last_message` |
+| 4 (trim) | 2/2 | 공개 리포라 trim 픽스처의 수치를 전부 가상 값으로 교체 후 재확인 |
+
+- d8 1/2 실패는 스킬이 아니라 샌드박스 — 해당 런에서 `~/.claude/chwijun-copilot.json` 읽기가 거부돼 스캔을 시작조차 못 했다. 10/02 기준 기록에선 통과. 재현 조건 미확정
+- 비용: 전체 1회 약 $7~8(9케이스), 부분 재실행 $0.6~1.9

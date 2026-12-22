@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: rule-trim-floor
+context:
+  # rule.md 7-2 글 줄이기: 역할 한정어·부정문 앞 절·수치 기준 보존, 사라진 사실 목록화, 새 사실 금지
+  scaffold_script: scaffold.sh
