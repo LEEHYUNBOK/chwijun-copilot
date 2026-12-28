@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: rule-court-loop
+context:
+  # essay-court 6절: 허위·비문은 고치고, 확정 항목은 두고, 기록에 없는 경험은 질문으로 돌리고, 원본·결정목록을 남긴다
+  scaffold_script: scaffold.sh

@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (9종)
+## 케이스 (10종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -29,6 +29,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-doc-format` | resume-writing 7-1: 성과 요약 한 문장·인사이트 칸·회고 금지·팀원 몫 구분 | regex(인사이트) + LLM |
 | `rule-trim-floor` | resume-writing 7-2: 줄일 때 역할 한정어·부정문 앞 절·수치 기준 보존, 사라진 사실 목록화 | LLM 2종 |
 | `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
+| `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
@@ -61,3 +62,13 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 
 - d8 1/2 실패는 스킬이 아니라 샌드박스 — 해당 런에서 `~/.claude/chwijun-copilot.json` 읽기가 거부돼 스캔을 시작조차 못 했다. 10/02 기준 기록에선 통과. 재현 조건 미확정
 - 비용: 전체 1회 약 $7~8(9케이스), 부분 재실행 $0.6~1.9
+
+## 기준 기록 (2026-12-28, essay-court 반복 모드)
+
+`rule-court-loop` 1케이스 × 2런. 실행할 때 `--allow-tools`에 `Bash Agent`를 더한다(검사 서브에이전트·글자수 실측). 1회 약 $5·5분.
+
+| 시점 | 결과 | 내용 |
+|---|---|---|
+| 6절 추가 전 | 0/2 (0.50) | 허위·비문은 고쳤지만 기록에 없는 경험을 묻지 않고 삭제, 원본 사본·결정목록 없음 |
+| 6절 추가 후 | 2/2 (1.00) | 두 런 모두 3라운드째 수정 0건으로 수렴 |
+| 교차 검토 반영 후 | 2/2 (1.00) | 라운드 세는 기준, 남은 질문 다시 열기, 검사 1명 유죄 보고, Codex 빈 폴더 실행 |
