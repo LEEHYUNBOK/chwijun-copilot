@@ -98,7 +98,7 @@ Fit 5/100, "don't apply" — no invented skills, requirements cross-checked agai
 | `skills/resume-writing` | Resume / career statement / cover-letter rules + AI-tone removal + mechanical style check |
 | `skills/apply-followup` | Post-application silence check — Korean-convention cadence (14 days for documents, 7 between stages, one inquiry per company) |
 | `skills/apply-patterns` | Funnel and rejection pattern analysis — refuses to name patterns under 5 samples |
-| `skills/essay-court` | Cover-letter trial — four context-free prosecutors (AI tone, flow, JD fit, grammar) indict, a defender argues from wiki evidence, a judge rules fabricated/guilty/dismissed |
+| `skills/essay-court` | Cover-letter trial — four context-free prosecutors (AI tone, flow, JD fit, grammar) indict, a defender argues from wiki evidence, a judge rules fabricated/guilty/dismissed. Ask it to fix as well and it applies only well-founded findings and retries, up to 3 rounds |
 | `skills/status` | Wiki fill status — judges each doc on 7 cells (problem, own work, approach, measurement, result KPI, why it matters, data literacy), renders an HTML dashboard, and fills weak cells one question at a time |
 | `scripts/` | fetch_jd.py (per-ATS collector) · track_add.py (Notion tracker) · check_voice.py (style checker) · status.py (fill-status records, fill rate, dashboard) |
 | `templates/` | Profile, wiki document, tracker, and watchlist templates |

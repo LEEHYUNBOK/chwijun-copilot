@@ -100,7 +100,7 @@ E2E 검증에서 나온 실제 출력이다. 서비스기획자 테스트 프로
 | [`skills/resume-writing`](skills/resume-writing/SKILL.md) | 이력서·경력기술서·자소서 작성 규칙 + AI 문체 제거 + 문체 기계검사 · [사용법](docs/사용설명서-cli.md#6-이력서자소서-resume-writing) |
 | [`skills/apply-followup`](skills/apply-followup/SKILL.md) | 지원 후 무응답 점검 — 한국 관행 케이던스(서류 14일, 전형 사이 7일, 문의는 회사당 1회) · [사용법](docs/사용설명서-cli.md#7-지원-후-팔로업-apply-followup) |
 | [`skills/apply-patterns`](skills/apply-patterns/SKILL.md) | 지원 퍼널·탈락 패턴 분석 — 표본 5건 미만이면 패턴 명명을 멈춘다 · [사용법](docs/사용설명서-cli.md#8-탈락-패턴-분석-apply-patterns) |
-| [`skills/essay-court`](skills/essay-court/SKILL.md) | 자소서 재판 — 작성 맥락 없는 검사 4명(AI 티·흐름·JD 적합·비문)이 기소, 위키 근거로 변호, 판사가 허위·유죄·기각 판결 |
+| [`skills/essay-court`](skills/essay-court/SKILL.md) | 자소서 재판 — 작성 맥락 없는 검사 4명(AI 티·흐름·JD 적합·비문)이 기소, 위키 근거로 변호, 판사가 허위·유죄·기각 판결. "고칠 게 없을 때까지 돌려줘"라고 하면 확실한 지적만 고치고 재심(최대 3라운드) |
 | [`skills/status`](skills/status/SKILL.md) | 위키 채움 상태 — 문서마다 7칸(문제·내가 한 일·해결 방식·측정 정의·결과 KPI·왜 대단한가·데이터 문해력)을 판정해 HTML 대시보드로, 부족한 칸은 질문 하나씩으로 채움 · [기준 검증 기록](docs/status-dashboard/) |
 | [`scripts/`](scripts/) | fetch_jd.py(ATS별 수집기) · track_add.py(Notion 트래커) · check_voice.py(문체 검사) · status.py(채움 상태 기록·채움률 계산·대시보드 생성) |
 | [`templates/`](templates/) | 프로필·위키 문서·지원현황 트래커·watchlist 양식 |
