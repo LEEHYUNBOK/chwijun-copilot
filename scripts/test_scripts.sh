@@ -162,14 +162,16 @@ grep -q '>c.md<' "$H" || { echo "FAIL: render 남은 문서 c.md가 없음"; fai
 grep -q '/chwijun-copilot:status c.md C2' "$H" || { echo "FAIL: render 복사 명령"; fail=1; }
 rm -rf "$W"
 
-# export_pdf: [추가 확인 필요] 잔존 경고(줄바꿈 포함), 없으면 경고 없음 — pdftotext·브라우저 없으면 건너뜀
+# export_pdf: [추가 확인 필요] 잔존 경고(줄바꿈·쪽 경계 포함), 없으면 경고 없음 — pdftotext·브라우저 없으면 건너뜀
 if command -v pdftotext >/dev/null 2>&1; then
   W=/tmp/st_pdf_$$; rm -rf "$W"; mkdir -p "$W"
   echo '<meta charset="utf-8"><p style="width:4em">[추가 확인 필요: 테스트]</p>' > "$W/bad.html"
+  echo '<meta charset="utf-8"><p>[추가 확인</p><p style="break-before:page">필요: 테스트]</p>' > "$W/split.html"
   echo '<meta charset="utf-8"><p>완성된 문장</p>' > "$W/ok.html"
   out=$(bash export_pdf.sh "$W/bad.html" 2>&1); rc=$?
   if [ $rc -ne 2 ]; then
     [ $rc -eq 0 ] && echo "$out" | grep -q '표시 1건 잔존' || { echo "FAIL: export_pdf 표시 잔존 미검출 rc=$rc: $out"; fail=1; }
+    out=$(bash export_pdf.sh "$W/split.html" 2>&1) && echo "$out" | grep -q '표시 1건 잔존' || { echo "FAIL: export_pdf 쪽 경계 표시 미검출: $out"; fail=1; }
     out=$(bash export_pdf.sh "$W/ok.html" 2>&1) && ! echo "$out" | grep -q '경고' || { echo "FAIL: export_pdf 깨끗한 HTML: $out"; fail=1; }
   fi
   rm -rf "$W"

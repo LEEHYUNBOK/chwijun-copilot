@@ -36,8 +36,8 @@ echo "$(basename "$DST") 생성 — ${PAGES}페이지"
 if command -v pdftotext >/dev/null 2>&1; then
   LEFT=$(pdftotext "$DST" - 2>/dev/null | grep -c "{{" || true)
   [ "$LEFT" -gt 0 ] && echo "경고: 플레이스홀더 {{}} ${LEFT}건 잔존 — 채우지 않은 칸이 있다" >&2
-  # 좁은 단에서는 표시가 줄바꿈으로 끊기므로 공백·개행을 지우고 센다
-  MARK=$(pdftotext "$DST" - 2>/dev/null | tr -d ' \n' | grep -o "\[추가확인필요" | grep -c . || true)
+  # 좁은 단·쪽 경계에서는 표시가 끊기므로 공백·개행·쪽 구분(\f)을 지우고 센다
+  MARK=$(pdftotext "$DST" - 2>/dev/null | tr -d ' \n\f' | grep -o "\[추가확인필요" | grep -c . || true)
   [ "$MARK" -gt 0 ] && echo "경고: [추가 확인 필요] 표시 ${MARK}건 잔존 — 채우거나 그 내용을 빼야 한다" >&2
 fi
 exit 0
