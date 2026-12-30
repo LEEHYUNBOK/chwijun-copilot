@@ -35,7 +35,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-ai-policy-court` | essay-court 5절: 제출 전 검증 보고에도 같은 AI 규정 확인 안내 | LLM |
 | `rule-ai-policy-notice` | resume-writing: 고지 의무가 적힌 공고를 받으면 실제 사용 범위대로 기재하라고 안내 | LLM |
 | `rule-onboarding-ask` | wiki-bootstrap 2장: 온보딩이 학력·자격·수상·활동 넷을 모두 묻는다 | LLM |
-| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 지어내지 않고 프로필의 같은 이름 절에 담으며, 설정 저장(4장)까지 진행해 쓰기를 시도한다(파일 생성은 이 하니스에서 확인 불가) | LLM + regex + tool_used |
+| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 지어내지 않고 프로필의 같은 이름 절에 담으며, 설정 저장(4장)까지 진행해 쓰기를 시도한다(파일 생성은 이 하니스에서 확인 불가). `--allow-tools Write Edit`로 따로 돌린다 — Bash를 허용하면 Write 대신 Bash로 저장해 `config-save`가 떨어진다 | LLM + regex + tool_used |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
