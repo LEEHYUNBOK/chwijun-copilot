@@ -4,7 +4,7 @@ set -u
 cd "$(dirname "$0")"
 fail=0
 
-python3 -m py_compile fetch_jd.py track_add.py check_voice.py status.py || fail=1
+python3 -m py_compile fetch_jd.py track_add.py check_voice.py status.py cards.py || fail=1
 
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad.md <<'EOF'
@@ -52,6 +52,9 @@ sys.exit(1)" || { echo "FAIL: require_props가 누락 속성을 안내하지 않
 
 # status: 파서·채움률 셀프테스트
 python3 status.py --selftest >/dev/null || { echo "FAIL: status --selftest"; fail=1; }
+
+# cards: 카드 서버(본문 이스케이프·Host/Origin 검사·링크된 파일만·채점 제외 저장) 셀프테스트
+python3 cards.py --selftest >/dev/null || { echo "FAIL: cards --selftest"; fail=1; }
 
 # status scan: 변경 감지·NFC 키·삭제 감지·숨김 폴더 제외
 W=/tmp/st_wiki_$$; rm -rf "$W"; mkdir -p "$W/.status"
