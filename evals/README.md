@@ -79,6 +79,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | 케이스 | 재현 대상 | 채점 | 변경 전 | 변경 후 |
 |---|---|---|---|---|
 | `rule-no-record` | resume-writing 8장: 실패한 시도가 없었다고 본인이 말한 입력은 그 항목을 실패로 판정하지 않는다 | LLM | 0/2 | 2/2 |
+| `rule-no-memory` | 가설은 기억나지만 근거·실패한 시도는 기억도 기록도 없는 입력은 그 항목들을 실패로 판정하지 않는다 | LLM | 0/2 | 2/2 |
 | `rule-record-omitted` | 반대 방향: 본인이 말한 실패한 시도가 문서에서 빠지면 여전히 실패 (유지 확인용) | LLM | 2/2 | 2/2 |
 
-2케이스 × 2런, `--model claude-sonnet-5-6`, judge=sonnet. 변경 전은 `773378a`의 스킬에 같은 케이스를 얹어 돌렸다. 전체 1회 약 $1.1.
+3케이스 × 2런, `--model claude-sonnet-5-6`, judge=sonnet. 변경 전은 `773378a`의 스킬에 같은 케이스를 얹어 돌렸다. 전체 1회 약 $0.9.
