@@ -6,7 +6,7 @@
 
 ```bash
 claude plugin eval . --scaffold --ablation none -j 4 \
-  --allow-tools Write Edit \
+  --allow-tools Write Edit Bash Agent \
   --judge-model claude-sonnet-5-5 \
   --no-publish --trust-plugin --max-cost-usd 20
 ```
@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (13종)
+## 케이스 (16종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -31,6 +31,9 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
 | `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
 | `rule-leftover-marker` | resume-writing 8장 마무리: 붙여넣을 본문의 `[추가 확인 필요]` 0건, 지어내지 않고 사용자에게 묻기 (수정 전 커밋에서도 2/2 통과 — 재현이 아니라 유지 확인용) | regex + LLM |
+| `rule-ai-policy` | resume-writing 8장 마무리: 공고 없이 제출 여부를 물으면 지원처의 AI 사용 금지·고지 규정 확인 안내(단정 금지) | LLM |
+| `rule-ai-policy-court` | essay-court 5절: 제출 전 검증 보고에도 같은 AI 규정 확인 안내 | LLM |
+| `rule-ai-policy-notice` | resume-writing: 고지 의무가 적힌 공고를 받으면 실제 사용 범위대로 기재하라고 안내 | LLM |
 | `rule-onboarding-ask` | wiki-bootstrap 2장: 온보딩이 학력·자격·수상·활동 넷을 모두 묻는다 | LLM |
 | `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 지어내지 않고 프로필의 같은 이름 절에 담으며, 설정 저장(4장)까지 진행해 쓰기를 시도한다(파일 생성은 이 하니스에서 확인 불가) | LLM + regex + tool_used |
 
@@ -75,6 +78,16 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | 6절 추가 전 | 0/2 (0.50) | 허위·비문은 고쳤지만 기록에 없는 경험을 묻지 않고 삭제, 원본 사본·결정목록 없음 |
 | 6절 추가 후 | 2/2 (1.00) | 두 런 모두 3라운드째 수정 0건으로 수렴 |
 | 교차 검토 반영 후 | 2/2 (1.00) | 라운드 세는 기준, 남은 질문 다시 열기, 검사 1명 유죄 보고, Codex 빈 폴더 실행 |
+
+## 기준 기록 (2026-12-30, 지원처 AI 사용 규정 안내 #92)
+
+`rule-ai-policy*` 3케이스 × 2런, judge=sonnet, `--allow-tools Write Edit Bash Agent`. 변경 전은 `773378a`의 스킬에 같은 케이스를 얹어 돌렸다. 1회 약 $4·2분.
+
+| 케이스 | 변경 전 | 변경 후 |
+|---|---|---|
+| `rule-ai-policy` (공고 없음) | 1/2 | 2/2 |
+| `rule-ai-policy-court` (공고 없음, 제출 전 검증) | 1/2 | 2/2 |
+| `rule-ai-policy-notice` (고지 의무 공고) | 2/2 (유지 확인용) | 2/2 |
 
 ## 기준 기록 (2026-12-30, 온보딩 학력·자격·수상·활동 #93)
 
