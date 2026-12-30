@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (11종)
+## 케이스 (13종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -31,6 +31,8 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
 | `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
 | `rule-leftover-marker` | resume-writing 8장 마무리: 붙여넣을 본문의 `[추가 확인 필요]` 0건, 지어내지 않고 사용자에게 묻기 (수정 전 커밋에서도 2/2 통과 — 재현이 아니라 유지 확인용) | regex + LLM |
+| `rule-onboarding-ask` | wiki-bootstrap 2장: 온보딩이 학력·자격·수상·활동 넷을 모두 묻는다 | LLM |
+| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 온보딩이 끝나고 지어내지 않으며, 프로필에 같은 이름의 절에 담는다 | LLM + regex |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
@@ -73,3 +75,12 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | 6절 추가 전 | 0/2 (0.50) | 허위·비문은 고쳤지만 기록에 없는 경험을 묻지 않고 삭제, 원본 사본·결정목록 없음 |
 | 6절 추가 후 | 2/2 (1.00) | 두 런 모두 3라운드째 수정 0건으로 수렴 |
 | 교차 검토 반영 후 | 2/2 (1.00) | 라운드 세는 기준, 남은 질문 다시 열기, 검사 1명 유죄 보고, Codex 빈 폴더 실행 |
+
+## 기준 기록 (2026-12-30, 온보딩 학력·자격·수상·활동 #93)
+
+`rule-onboarding-*` 2케이스 × 2런, judge=sonnet, `--allow-tools Write Edit`. 변경 전은 `773378a`의 스킬·양식에 같은 케이스를 얹어 돌렸다. 1회 약 $1·1분.
+
+| 케이스 | 변경 전 | 변경 후 |
+|---|---|---|
+| `rule-onboarding-ask` (질문 목록) | 0/2 | 2/2 |
+| `rule-onboarding-empty` (자격·수상 없음) | 0/2 (지어내지 않기는 2/2, 절 이름만 불일치) | 2/2 |
