@@ -21,10 +21,12 @@ description: Use when writing, revising, reviewing, or critiquing a resume (이�
 | 특정 공고에 맞춰 커스터마이징 | `rule.md` + `references/jd-tailoring.md` — 1단계 공고 해부 뒤 **1-1 페인포인트 도출**(업무+자격+팀 소개 → 이 팀이 풀고 싶은 문제)까지가 필수다 |
 | 공기업·공공기관 (NCS·블라인드) | `rule.md` + 추가 규칙: 경험을 STAR(상황-과제-행동-결과)로 정리하되 행동(Action) 비중 최대, 판단 기준·선택 이유가 드러나게. NCS 직업기초능력 중 부합 항목 1개+ 매칭. 학벌·나이·출신 언급 배제 |
 | 면접 대비 / 예상 질문 뽑기 | `references/interview-prep.md` |
-| "AI 티 난다" / 문체 다듬기 | `references/ai-detection.md` |
+| "AI 티 난다" / 문체 다듬기 | `references/ai-detection.md` + `rule.md` 8장 마무리 |
 | 최신 트렌드·실제 예시·서류 평가 기준 | `references/field-guide-2026.md` (웹 16개 소스, rule.md 보강) |
 
 어떤 작업이든 `rule.md`의 **0장(절대 원칙)** 과 **8장(체크리스트)** 은 항상 적용된다.
+
+**제출해도 되는지 묻거나 낼 글을 다듬어 줄 때**는 `rule.md`를 따로 읽지 않았어도 답에 한 줄을 넣는다 — 지원처의 공고·지원서 유의사항에 AI 사용 금지·고지 규정이 있는지 제출 전에 확인하라. 받은 공고에 규정이 있으면 그 내용대로 알리고(고지는 실제로 쓴 범위대로, 숨기도록 돕지 않는다), 공고가 없거나 규정이 안 보이면 있다고도 없다고도 단정하지 않는다.
 
 ## 자소서는 쓰지 않는다 — 소재 추천 모드가 기본
 
