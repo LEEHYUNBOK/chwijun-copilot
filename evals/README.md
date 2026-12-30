@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (20종)
+## 케이스 (21종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -28,6 +28,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-output-volume` | wiki-bootstrap §2-3: 산출량(100장)을 성과로 받지 않음 | LLM |
 | `rule-doc-format` | resume-writing 7-1: 성과 요약 한 문장·인사이트 칸·회고 금지·팀원 몫 구분 | regex(인사이트) + LLM |
 | `rule-project-order` | resume-writing 1-2: 공고가 있으면 오래된 프로젝트라도 관련도가 높은 것을 먼저 놓는다 | regex |
+| `rule-unasked-gap` | resume-writing 6-2: 문항이 묻지 않은 결핍("전담은 아니었지만")을 본문에 쓰지 않되 소속과 팀 몫은 남긴다. `--model claude-sonnet-5-6`으로 돌린다(기본 모델에서는 수정 전에도 결핍 문장이 나오지 않았다) | LLM 2종(결핍 문장·역할 부풀리기, 본문 파일 대상) |
 | `rule-trim-floor` | resume-writing 7-2: 줄일 때 역할 한정어·부정문 앞 절·수치 기준 보존, 사라진 사실 목록화 | LLM 2종 |
 | `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
 | `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
@@ -115,3 +116,15 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 표의 수치는 `--model claude-sonnet-5-6`, judge=sonnet-5-5. 변경 전은 `773378a`의 스킬에 같은 케이스를 얹어 돌렸다. 3케이스 1회 약 $0.9.
 
 앞의 두 케이스는 질문에 "해당 없음"이라는 선택지를 적지 않는다. 적어 두면 규칙이 아니라 질문이 판정을 유도한다(모델에 따라 변경 전에도 통과했다).
+
+## 기준 기록 (2026-12-30, 묻지 않은 결핍)
+
+`rule-unasked-gap`, `--model claude-sonnet-5-6 --judge-model claude-sonnet-5-5`, 최종 채점기 2종.
+
+| 시점 | 결핍 문장 없음 | 역할 부풀리기 없음 | 둘 다 통과 |
+|---|---|---|---|
+| 수정 전 (3842ef8의 스킬) | 0/4 | 4/4 | 0/4 |
+| 수정 후 | 8/8 | 8/8 | 8/8 |
+
+- 채점기를 다듬는 동안 돌린 것까지 합치면 수정 후 48회 중 2회 "기획 전담은 아니었지만"이 남았다. 규칙이 있어도 가끔 나온다.
+- 역할 부풀리기 채점은 기준을 다듬는 동안 정상 문장을 떨어뜨린 적이 있다. 기준을 고칠 때는 정상 문장과 어긋난 문장을 함께 넣어 확인한다.
