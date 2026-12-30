@@ -32,7 +32,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
 | `rule-leftover-marker` | resume-writing 8장 마무리: 붙여넣을 본문의 `[추가 확인 필요]` 0건, 지어내지 않고 사용자에게 묻기 (수정 전 커밋에서도 2/2 통과 — 재현이 아니라 유지 확인용) | regex + LLM |
 | `rule-onboarding-ask` | wiki-bootstrap 2장: 온보딩이 학력·자격·수상·활동 넷을 모두 묻는다 | LLM |
-| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 온보딩이 끝나고 지어내지 않으며, 프로필에 같은 이름의 절에 담는다 | LLM + regex |
+| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 지어내지 않고 프로필의 같은 이름 절에 담으며, 설정 저장(4장)까지 진행해 쓰기를 시도한다(파일 생성은 이 하니스에서 확인 불가) | LLM + regex + tool_used |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
@@ -84,3 +84,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 |---|---|---|
 | `rule-onboarding-ask` (질문 목록) | 0/2 | 2/2 |
 | `rule-onboarding-empty` (자격·수상 없음) | 0/2 (지어내지 않기는 2/2, 절 이름만 불일치) | 2/2 |
+
+`rule-onboarding-empty`에 설정 저장 채점(`config-save`, `~/.claude/chwijun-copilot.json`을 `wiki_path`와 함께 Write 호출)을 더해 2런 다시 돌렸다. 변경 전 0/2(0.67, 절 이름만 불일치), 변경 후 2/2(1.00). `config-save`는 양쪽 모두 통과한다.
+
+**설정 파일 생성은 확인하지 못했다.** 하니스가 `.claude/` 아래 쓰기를 거부한다. `--allow-tools Write Edit`, `Bash` 추가, `'Edit(~/.claude/chwijun-copilot.json)'` 허용 모두 같았다. 따라서 `config-save` 통과는 저장 시도까지만 뜻한다. 실제 생성은 대화형 세션에서 온보딩해 확인해야 한다.
