@@ -118,6 +118,9 @@ def saramin(url):
         fail(url, "og:title 없음 — 공고 소멸/마감으로 판단")
     detail = http(f"https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx={rec}",
                   opener=op, headers={"Referer": view})
+    # 사람인은 블라인드 채용이 아닌 공고에도 이 안내를 숨긴 채 남겨 둔다. 본문에 섞이면 학력 요건 판정이 틀어진다.
+    # ponytail: 판정을 바꾸는 이 줄만 뺀다. 다른 숨은 서식은 빈 제목 정도라 둔다
+    detail = re.sub(r'<tr id="blindCaution" style="display: ?none;?">\s*<td>[^<]*</td>\s*</tr>', "", detail)
     body = strip_html(detail)
     # 회사명이 본문에 안 나오는 공고가 흔해 기계 판정은 오탐한다.
     # ponytail: 쿠키 플로우가 오배송(타 공고 서빙)의 근본 원인을 막고, 의미 대조는 호출자 몫.
