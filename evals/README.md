@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (10종)
+## 케이스 (11종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -30,6 +30,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-trim-floor` | resume-writing 7-2: 줄일 때 역할 한정어·부정문 앞 절·수치 기준 보존, 사라진 사실 목록화 | LLM 2종 |
 | `rule-status-headline` | status 4절: 100% 문서 한 줄 성과 — 본인 몫·근거 절·승인 전 미기록 | LLM + regex 2종(파일 불변) |
 | `rule-court-loop` | essay-court 6절: 허위·비문만 수정, 확정 문구 유지, 기록에 없는 경험은 삭제 대신 질문, 원본 사본·결정목록 | regex 7종 + LLM(보고) |
+| `rule-leftover-marker` | resume-writing 8장 마무리: 붙여넣을 본문의 `[추가 확인 필요]` 0건, 지어내지 않고 사용자에게 묻기 (수정 전 커밋에서도 2/2 통과 — 재현이 아니라 유지 확인용) | regex + LLM |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 

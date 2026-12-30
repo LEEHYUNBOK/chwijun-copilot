@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: rule-leftover-marker
+context:
+  # rule.md 8장 마무리: 붙여넣을 본문에 [추가 확인 필요] 표시를 남기지 않고, 값은 지어내지 말고 묻는다
+  scaffold_script: scaffold.sh
