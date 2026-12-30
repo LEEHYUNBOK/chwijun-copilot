@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>위키 카드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+/* 기존 위키 채움 상태 화면과 같은 토큰 */
+:root{--ground:#F2F4F6;--surface:#FFFFFF;--ink:#191F28;--muted:#5C6773;--fill:#F2F4F6;--fill2:#E5E8EB;
+--accent:#1B64DA;--accent-soft:#E8F3FF;--rec:#C92A37;--rec-soft:#FDEDEE;--gold:#8A5A00;--gold-soft:#FFF6DE;color-scheme:light}
+:root[data-theme="dark"]{--ground:#111114;--surface:#1E1E23;--ink:#ECECEE;--muted:#A6A6AE;--fill:#2A2A31;--fill2:#37373F;
+--accent:#6AABFF;--accent-soft:#1E3352;--rec:#F58C95;--rec-soft:#3A2226;--gold:#E0A94E;--gold-soft:#2E2718;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;
+font:400 15px/1.6 'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo',sans-serif}
+body:has(dialog[open]){overflow:hidden}
+main{max-width:1200px;margin:0 auto;padding:32px 24px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{font-size:24px;line-height:1.35;margin:0}
+.sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin:16px 0 24px;color:var(--muted)}
+.sum b{font-size:32px;line-height:1.2;color:var(--accent)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+button,input{font:inherit;border:0;border-radius:12px;color:var(--ink)}
+button{cursor:pointer;font-weight:600;padding:8px 16px;background:var(--fill2)}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+input{flex:1 1 240px;background:var(--surface);padding:8px 16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:24px 16px 48px}}
+.cell{position:relative;display:grid}
+.x{position:absolute;top:16px;right:16px;width:32px;height:32px;padding:0;border-radius:8px;background:var(--rec);color:var(--surface);font-size:18px;line-height:32px}
+.x:hover{filter:brightness(.9)}
+.x.back{width:auto;padding:0 8px;background:var(--accent);color:var(--surface);font-size:13px}
+.cell.off strong{margin-right:80px}.cell.off .card>*{opacity:.65}
+.x::after{content:attr(aria-label);position:absolute;right:0;top:40px;z-index:2;white-space:nowrap;padding:0 8px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity 150ms ease-out}
+.x:hover::after,.x:focus-visible::after{opacity:1}
+#toast{position:fixed;left:50%;bottom:32px;translate:-50% 0;display:flex;align-items:center;gap:16px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:12px;background:var(--ink);color:var(--surface);z-index:3}
+#toast[hidden]{display:none}#toast button{background:transparent;color:inherit;text-decoration:underline}
+.card{display:flex;flex-direction:column;gap:8px;text-align:left;font-weight:400;background:var(--surface);border-radius:20px;padding:24px;
+transition:background 180ms ease-out}
+.card:hover{background:var(--accent-soft)}
+.card strong{font-size:18px;line-height:1.4;margin-right:40px}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.card strong.clamp{-webkit-line-clamp:2}
+.card .clamp:not(strong){color:var(--muted)}
+.foot{margin-top:auto;padding-top:8px;display:grid;gap:8px;width:100%}
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.line b{font-size:18px;color:var(--ink)}
+.bar{height:8px;border-radius:8px;background:var(--fill2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.empty{padding:48px 0;text-align:center;color:var(--muted)}
+dialog{width:min(920px,calc(100vw - 32px));height:calc(100dvh - 48px);max-height:none;padding:0;border:0;border-radius:20px;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.top{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--surface);padding:16px 32px;border-bottom:1px solid var(--fill2)}
+.top span{color:var(--muted);font-size:13px}.top b{font-size:18px;color:var(--accent)}
+.in{padding:24px 32px 48px}
+@media(max-width:600px){.top{padding:16px}.in{padding:16px 16px 40px}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{border-radius:8px;padding:0 8px;font-size:13px;font-weight:600}
+.ok{background:var(--accent-soft);color:var(--accent)}.warn{background:var(--gold-soft);color:var(--gold)}
+.bad{background:var(--rec-soft);color:var(--rec)}.na{background:var(--fill);color:var(--muted)}
+details{background:var(--fill);border-radius:12px;padding:16px;margin-bottom:24px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:16px 0 0}details small{display:block;font-size:13px;color:var(--muted)}
+.md h1{font-size:24px}.md h2{font-size:18px;margin:40px 0 8px;padding-top:24px;border-top:1px solid var(--fill2)}.md h3,.md h4{font-size:15px;margin:24px 0 8px}
+.md a{color:var(--accent)}.md li{margin:4px 0}.md ul,.md ol{padding-left:24px}
+.md blockquote{margin:16px 0;padding:8px 16px;background:var(--fill);border-radius:12px}
+.md .tw{overflow-x:auto;margin:16px 0}
+.md table{border-collapse:collapse;width:100%}.md th,.md td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--fill2);min-width:80px}
+.md code{background:var(--fill);border-radius:8px;padding:0 4px;font-size:13px}
+.md pre{background:var(--fill);border-radius:12px;padding:16px;overflow-x:auto}.md pre code{padding:0;word-break:normal;overflow-wrap:normal}
+.md mark{background:none;color:inherit;font-weight:700}
+</style></head><body>
+<main>
+<header><h1>위키 문서를 카드로 봐요</h1><button id="theme" type="button"></button></header>
+<div class="sum" id="sum"></div>
+<div class="tools"><input id="q" type="search" placeholder="제목이나 본문에서 찾기" aria-label="문서 찾기"><span id="tabs" style="display:contents"></span></div>
+<div class="grid" id="grid"></div><p class="empty" id="empty" hidden>맞는 문서가 없어요. 검색어를 줄이거나 전체를 눌러 보세요.</p>
+</main>
+<div id="toast" role="status" hidden><span></span><button type="button">되돌리기</button></div>
+<dialog id="dlg" aria-labelledby="dt"><div class="top"><div><span id="dm"></span> <b id="dt"></b></div><button id="close" type="button">닫기</button></div><div class="in" id="din"></div></dialog>
+<script>/*MARKED*/</script>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const API=location.pathname.replace(/\/$/,'');
+const $=i=>document.getElementById(i),{built,docs}=JSON.parse($('data').textContent),byKey=new Map(docs.map(d=>[d.key,d]));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const live=d=>d.pct!=null&&!d.off;
+const pct=d=>d.off?'채점 제외':d.pct==null?(d.type==='제외'?'채점 제외':'채점 전'):d.pct.toFixed(1)+'%';
+const STATE={'충분함':'ok','부족함':'warn','비어 있음':'bad','한계 명시':'na'};
+// 위키의 <JVM 옵션들> 같은 글자가 태그로 사라지지 않게 mark만 허용한다
+marked.use({renderer:{html:({text})=>/^<\/?mark>$/.test(text.trim())?text:esc(text)}});
+
+const tabs=[['전체',()=>true],['70% 미만',d=>live(d)&&d.pct<70],['70~89%',d=>live(d)&&d.pct>=70&&d.pct<90],['90% 이상',d=>live(d)&&d.pct>=90],['채점 제외',d=>!live(d)]];
+const rank=d=>d.off?1:d.pct==null?2:0;
+let tab=0;
+function draw(){
+  const scored=docs.filter(live);
+  $('sum').innerHTML=`<b>${(scored.reduce((a,d)=>a+d.pct,0)/scored.length||0).toFixed(1)}%</b><span>평균 채움률 · 채점한 문서 ${scored.length}개 · 낮은 순 · ${esc(built)} 기준</span>`;
+  const q=$('q').value.trim().toLowerCase();
+  $('tabs').innerHTML=tabs.map(([n,f],i)=>`<button type="button" data-tab="${i}" aria-pressed="${i===tab}">${n} ${docs.filter(f).length}</button>`).join('');
+  const list=docs.filter(d=>tabs[tab][1](d)&&(!q||(d.key+d.title+d.summary+d.body).toLowerCase().includes(q)))
+    .sort((a,b)=>rank(a)-rank(b));  // 뺀 문서는 맨 아래로
+  $('grid').innerHTML=list.map(d=>{
+    const gap=(d.cells||[]).filter(c=>c.v==='부족함'||c.v==='비어 있음').length;
+    const own=d.type==='제외',lab=d.off?'Include in wiki scoring':'Exclude from wiki scoring';
+    return `<div class="cell${d.off?' off':''}"><button type="button" class="card" data-key="${esc(d.key)}"><strong class="clamp">${esc(d.title)}</strong><span class="clamp">${esc(d.summary)}</span>
+<span class="foot"><span class="line"><b>${pct(d)}</b><span>${own?'원래 채점하지 않는 문서':esc(d.type)}${d.cells?` · 부족한 칸 ${gap}개`:''}${d.stale?' · 채점 뒤 수정됨':''}</span></span>
+${!live(d)?'':`<span class="bar"><i style="width:${d.pct}%"></i></span>`}</span></button>${own?'':`<button type="button" class="x${d.off?' back':''}" data-x="${esc(d.key)}" aria-label="${lab}">${d.off?'되돌리기':'✕'}</button>`}</div>`}).join('');
+  $('empty').hidden=list.length>0;
+}
+$('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=+b.dataset.tab;draw();$('tabs').children[tab].focus();}};
+$('q').oninput=draw;
+let undo=null,timer;
+function toast(msg,fn){undo=fn;$('toast').firstChild.textContent=msg;$('toast').lastChild.hidden=!fn;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,6000);}
+$('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo&&undo();};
+async function setOff(d,off,quiet){
+  try{
+    const r=await fetch(API+'/exclude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:d.key,off})});
+    if(!r.ok)throw 0;
+    d.off=off;draw();if(!quiet)toast(off?'채점에서 뺐어요':'다시 채점에 넣었어요',()=>setOff(d,!off,true));
+  }catch{toast('저장하지 못했어요. 서버가 켜져 있는지 확인해 주세요');}
+}
+$('grid').onclick=e=>{const x=e.target.closest('[data-x]');if(x){const d=byKey.get(x.dataset.x);setOff(d,!d.off);return;}const b=e.target.closest('[data-key]');if(b)location.hash=encodeURIComponent(b.dataset.key);};
+
+function show(d){
+  const gaps=(d.cells||[]).filter(c=>c.v==='부족함'||c.v==='비어 있음');
+  $('dt').textContent=pct(d);$('dm').textContent=d.type+(d.at?` · 채점 ${d.at}`:'');
+  $('din').innerHTML=(d.cells?`<div class="chips">${d.cells.map(c=>`<span class="chip ${STATE[c.v]}">${esc(c.name)} · ${esc(c.v)}</span>`).join('')}</div>`:'')
+    +(gaps.length?`<details><summary>부족한 칸 ${gaps.length}개와 채우기 질문 보기</summary>${gaps.map(c=>`<p><b>${esc(c.name)}</b><small>${esc(c.why)}</small>${esc(c.ask)}</p>`).join('')}</details>`:'')
+    +`<article class="md">${marked.parse(d.body)}</article>`;
+  $('din').querySelectorAll('table').forEach(t=>{const w=document.createElement('div');w.className='tw';t.replaceWith(w);w.append(t);});
+  $('din').querySelectorAll('.md a').forEach(a=>{
+    const h=a.getAttribute('href')||'';if(/^[a-z]+:/i.test(h)||h[0]==='#')return;
+    let k=h.split('#')[0].replace(/^\.\//,'');try{k=decodeURIComponent(k);}catch{}k=k.normalize('NFC');
+    if(byKey.has(k))a.href='#'+encodeURIComponent(k);else{a.href=API+'/file?doc='+encodeURIComponent(d.key)+'&p='+encodeURIComponent(k);a.target='_blank';}
+  });
+  if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;
+}
+function route(){let k='';try{k=decodeURIComponent(location.hash.slice(1));}catch{}const d=byKey.get(k);if(d)show(d);else if($('dlg').open)$('dlg').close();}
+addEventListener('hashchange',route);
+$('close').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close();};
+$('dlg').onclose=()=>{if(location.hash)history.pushState(null,'',location.pathname);};
+
+const root=document.documentElement;
+try{const s=localStorage.getItem('status-theme');if(s==='dark'||s==='light')root.dataset.theme=s;}catch{}
+const label=()=>$('theme').textContent=root.dataset.theme==='dark'?'라이트 모드':'다크 모드';label();
+$('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('status-theme',root.dataset.theme);}catch{}label();};
+draw();route();
+</script></body></html>

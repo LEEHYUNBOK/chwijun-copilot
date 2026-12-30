@@ -13,7 +13,7 @@ description: Use when 위키가 얼마나 채워졌는지·뭐가 부족한지 �
 
 - 위키 경로는 두 곳에서만 얻는다. ① 인자 `--wiki <경로>`(우선) ② `~/.claude/chwijun-copilot.json`의 `wiki_path`. 설정 파일은 만들지 않는다.
 - **둘 다 없으면 `status.py`를 포함해 아무 명령도 실행하지 않는다.** 현재 폴더나 짐작한 폴더를 위키로 쓰지 않는다. `/chwijun-copilot:wiki-bootstrap` 온보딩과 `--wiki <경로>` 사용법을 안내하고 중단한다.
-- 데이터는 `<wiki_path>/.status/`(scores.json·index.html)에만 쓴다.
+- 데이터는 `<wiki_path>/.status/`(scores.json·index.html·excluded.json)에만 쓴다.
 - 대시보드 첫 화면에 이력서·포트폴리오 카드를 띄우려면 사용자가 `<wiki_path>/.status/docs.json`에 `[{"group", "label", "path"}]`를 둔다(상대 경로는 위키 기준). 없으면 카드 절은 나오지 않는다. 만들어 달라고 하면 파일 목록을 보여주고 확인받은 뒤 쓴다.
 - 역량 카드는 `<wiki_path>/.status/skills.json`에 `[{"group", "axis", "name", "card", "proof", "state": "ok|warn|bad", "gap"?, "path"?, "checks"?: [기록, 수치, 주도, 완결]}]`를 두면 나온다. `checks`가 있으면 카드마다 근거 점수(하나당 25점)와 막대가 그려진다. 사용자가 말하지 않은 근거로 체크를 채우지 않는다.
 - JD 키워드 커버율은 `<wiki_path>/.status/coverage.json`에 `[{"track", "total", "card", "evidence", "gaps": [..]}]`를 두면 트랙별 막대로 나온다(카드로 커버 / 카드+기록 근거, 빈칸 키워드 칩).
@@ -37,6 +37,8 @@ description: Use when 위키가 얼마나 채워졌는지·뭐가 부족한지 �
       - exit 2 → stderr 메시지(형식 오류·원문 식별자 유출)대로 고쳐 **한 번만** 다시 기록한다. 또 실패하면 그 문서는 건너뛰고 보고 목록에 넣는다.
    - `changed`가 5개를 넘으면 서브에이전트에 5개씩 나눠 맡긴다. 지시문은 다음만 담는다. rubric.md 경로, 문서 경로, "rubric.md 「출력 형식」대로 판정을 <파일>에 쓴다, 다른 파일·링크는 열지 않는다, 퍼센트를 쓰지 않는다". 대화 맥락·이전 점수는 주지 않는다. 결과 파일은 메인이 `record`한다.
 4. `python3 status.py render <wiki_path>` → 출력된 경로를 `open`으로 연다.
+   - **카드로 보고 싶다고 하면** `python3 <스킬 베이스 디렉터리>/../../scripts/cards.py <wiki_path>`를 백그라운드로 띄운다. 문서가 3열 카드로 나오고, 누르면 본문이 열린다. 파일이 아니라 `127.0.0.1` 주소로 열어야 저장된다.
+   - 카드의 빨간 ✕(Exclude from wiki scoring)를 누르면 그 문서가 `excluded.json`에 적혀 `scan`·평균·대시보드에서 빠진다. 점수 기록은 지우지 않아 카드가 맨 아래로 내려가고 「되돌리기」 버튼으로 다시 넣을 수 있다. 사용자가 뺀 문서를 임의로 다시 넣거나 채점하지 않는다.
 5. 채팅 보고:
    - 채점한 문서 수, 건너뛴 문서와 이유
    - **가장 부족한 문서 3개** — 문서명, `record` 출력의 채움률 문자열 그대로, 부족함·비어 있음인 칸 이름
