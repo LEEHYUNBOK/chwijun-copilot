@@ -6,6 +6,19 @@ fail=0
 
 python3 -m py_compile fetch_jd.py track_add.py check_voice.py status.py cards.py || fail=1
 
+# fetch_jd: 숨긴 "블라인드 채용" 안내는 빼고, 화면에 보이는 안내는 남긴다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd blindCaution"; fail=1; }
+import contextlib, io, fetch_jd as f
+def run(style):
+    f.http = lambda u, **k: ('<table><tbody><tr><td>대졸 이상</td></tr><tr id="blindCaution"' + style + '><td>ㆍ학력, 성별, 연령을 보지않는 블라인드 채용입니다. </td></tr><tr><td>서울</td></tr></tbody></table>'
+                             if "view-detail" in u else '<meta property="og:title" content="총무담당 채용">')
+    b = io.StringIO()
+    with contextlib.redirect_stdout(b): f.saramin("https://www.saramin.co.kr/x?rec_idx=1")
+    return b.getvalue()
+o = run(' style="display:none;"'); assert "블라인드" not in o and "대졸 이상" in o and "서울" in o, o
+assert "블라인드" in run("") and "블라인드" in run(' style=""')
+EOF
+
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.
