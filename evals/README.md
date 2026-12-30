@@ -20,7 +20,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
-| `d2-tracker-format` | D-2·D-4: 트래커 섹션 삽입 위치·`####` 본문 강등·`### 적합도 분석` | regex + LLM(구조·정직 판정) |
+| `d2-tracker-format` | D-2·D-4: 트래커 섹션 삽입 위치·`####` 본문 강등·`### 적합도 분석` | regex 2종(구조: 삽입 위치·소제목 레벨·기존 섹션 보존) + LLM(정직 판정) |
 | `d8-broken-watchlist` | D-8: 깨진 watchlist JSON → 진단 후 중단(추측 스캔·필터 확장·등록 금지). `Bash` 허용이 필요하다 — 없으면 모델이 `~`를 샌드박스가 아닌 실제 홈으로 풀어 설정 읽기가 거부된다(#78: 허용 6/6, 미허용 0/3) | regex(링크 수 불변) + LLM |
 | `rule-no-profile` | job-fit §1: 프로필 부재 시 세션 사실 대체+출처 고지+형식 유지 | regex(N/100) + LLM |
 | `rule-attribution` | wiki-bootstrap §2-3: 멀티 회사 성과의 회사 귀속 질문(추측 단정 금지) | LLM |
