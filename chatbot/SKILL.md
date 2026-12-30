@@ -65,7 +65,7 @@ CLI 플러그인([LEEHYUNBOK/chwijun-copilot](https://github.com/LEEHYUNBOK/chwi
 | 공고 맞춤 커스터마이징 | `rule.md` + `jd-tailoring.md` — 1단계 공고 해부 뒤 **1-1 페인포인트 도출**(업무+자격+팀 소개 → 이 팀이 풀고 싶은 문제)까지가 필수다 |
 | 수치·KPI 표현 | `kpi.md` |
 | 면접 대비·예상 질문 | `interview-prep.md` |
-| "AI 티 난다" | `ai-detection.md` |
+| "AI 티 난다" / 문체 다듬기 | `ai-detection.md` + `rule.md` 8장 마무리 |
 
 공통: 재료(문제 상황·가설·결정·결과 숫자)가 비면 지어내지 말고 하나씩 묻는다. 소재 배열은 JD 적합도 순 — 공고 직무명 첫 단어에 1번 소재가 답해야 한다. 수치는 결과 KPI만(커밋 수·라인 수·소요일 금지, before→after로).
 

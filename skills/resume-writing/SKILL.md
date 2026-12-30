@@ -21,7 +21,7 @@ description: Use when writing, revising, reviewing, or critiquing a resume (이�
 | 특정 공고에 맞춰 커스터마이징 | `rule.md` + `references/jd-tailoring.md` — 1단계 공고 해부 뒤 **1-1 페인포인트 도출**(업무+자격+팀 소개 → 이 팀이 풀고 싶은 문제)까지가 필수다 |
 | 공기업·공공기관 (NCS·블라인드) | `rule.md` + 추가 규칙: 경험을 STAR(상황-과제-행동-결과)로 정리하되 행동(Action) 비중 최대, 판단 기준·선택 이유가 드러나게. NCS 직업기초능력 중 부합 항목 1개+ 매칭. 학벌·나이·출신 언급 배제 |
 | 면접 대비 / 예상 질문 뽑기 | `references/interview-prep.md` |
-| "AI 티 난다" / 문체 다듬기 | `references/ai-detection.md` |
+| "AI 티 난다" / 문체 다듬기 | `references/ai-detection.md` + `rule.md` 8장 마무리 |
 | 최신 트렌드·실제 예시·서류 평가 기준 | `references/field-guide-2026.md` (웹 16개 소스, rule.md 보강) |
 
 어떤 작업이든 `rule.md`의 **0장(절대 원칙)** 과 **8장(체크리스트)** 은 항상 적용된다.
