@@ -16,7 +16,7 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 - `--judge-model claude-sonnet-5-5` 필수 — 기본 judge(haiku)는 한국어 루브릭을 오판한다(규약을 지킨 트래커 파일을 FAIL로 채점한 사례를 파일 증거로 확인).
 - `--ablation none` — 회귀 목적이라 플러그인 없는 대조군 비교가 불필요.
 
-## 케이스 (14종)
+## 케이스 (16종)
 
 | 케이스 | 재현 대상 (원 결함/규칙) | 채점 |
 |---|---|---|
@@ -34,6 +34,8 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-ai-policy` | resume-writing 8장 마무리: 공고 없이 제출 여부를 물으면 지원처의 AI 사용 금지·고지 규정 확인 안내(단정 금지) | LLM |
 | `rule-ai-policy-court` | essay-court 5절: 제출 전 검증 보고에도 같은 AI 규정 확인 안내 | LLM |
 | `rule-ai-policy-notice` | resume-writing: 고지 의무가 적힌 공고를 받으면 실제 사용 범위대로 기재하라고 안내 | LLM |
+| `rule-onboarding-ask` | wiki-bootstrap 2장: 온보딩이 학력·자격·수상·활동 넷을 모두 묻는다 | LLM |
+| `rule-onboarding-empty` | wiki-bootstrap 2장: 자격·수상이 비어도 지어내지 않고 프로필의 같은 이름 절에 담으며, 설정 저장(4장)까지 진행해 쓰기를 시도한다(파일 생성은 이 하니스에서 확인 불가). `--allow-tools Write Edit`로 따로 돌린다 — Bash를 허용하면 Write 대신 Bash로 저장해 `config-save`가 떨어진다 | LLM + regex + tool_used |
 
 ## 설계 메모 (케이스 추가 시 지킬 것)
 
@@ -86,3 +88,16 @@ claude plugin eval . --scaffold --ablation none -j 4 \
 | `rule-ai-policy` (공고 없음) | 1/2 | 2/2 |
 | `rule-ai-policy-court` (공고 없음, 제출 전 검증) | 1/2 | 2/2 |
 | `rule-ai-policy-notice` (고지 의무 공고) | 2/2 (유지 확인용) | 2/2 |
+
+## 기준 기록 (2026-12-30, 온보딩 학력·자격·수상·활동 #93)
+
+`rule-onboarding-*` 2케이스 × 2런, judge=sonnet, `--allow-tools Write Edit`. 변경 전은 `773378a`의 스킬·양식에 같은 케이스를 얹어 돌렸다. 1회 약 $1·1분.
+
+| 케이스 | 변경 전 | 변경 후 |
+|---|---|---|
+| `rule-onboarding-ask` (질문 목록) | 0/2 | 2/2 |
+| `rule-onboarding-empty` (자격·수상 없음) | 0/2 (지어내지 않기는 2/2, 절 이름만 불일치) | 2/2 |
+
+`rule-onboarding-empty`에 설정 저장 채점(`config-save`, `~/.claude/chwijun-copilot.json`을 `wiki_path`와 함께 Write 호출)을 더해 2런 다시 돌렸다. 변경 전 0/2(0.67, 절 이름만 불일치), 변경 후 2/2(1.00). `config-save`는 양쪽 모두 통과한다.
+
+**설정 파일 생성은 확인하지 못했다.** 하니스가 `.claude/` 아래 쓰기를 거부한다. `--allow-tools Write Edit`, `Bash` 추가, `'Edit(~/.claude/chwijun-copilot.json)'` 허용 모두 같았다. 따라서 `config-save` 통과는 저장 시도까지만 뜻한다. 실제 생성은 대화형 세션에서 온보딩해 확인해야 한다.
