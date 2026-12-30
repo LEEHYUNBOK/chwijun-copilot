@@ -92,6 +92,27 @@ def save(wiki, data):
     (d / "scores.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def excluded(wiki):
+    """카드 화면에서 사용자가 채점에서 뺀 문서 {키: 날짜}. 점수 기록은 scores.json에 그대로 남는다."""
+    f = wiki / ".status" / "excluded.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def set_excluded(wiki, key, on):
+    if key not in wiki_docs(wiki):
+        raise ValueError(f"위키에 없는 문서: {key}")
+    data = excluded(wiki)
+    data.pop(key, None)
+    if on:
+        data[key] = date.today().isoformat()
+    d = wiki / ".status"
+    d.mkdir(exist_ok=True)
+    tmp = d / "excluded.json.tmp"  # 쓰다가 죽어도 기존 파일이 깨지지 않게
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(d / "excluded.json")
+    return data
+
+
 def wiki_docs(wiki):
     return {doc_key(p, wiki): p for p in wiki.rglob("*.md")
             if not any(part.startswith(".") for part in p.relative_to(wiki).parts)}
@@ -99,11 +120,12 @@ def wiki_docs(wiki):
 
 def scan(wiki):
     stored = load(wiki)["docs"]
-    files = wiki_docs(wiki)
+    skip = excluded(wiki)
+    files = {k: p for k, p in wiki_docs(wiki).items() if k not in skip}
     changed = sorted(k for k, p in files.items() if stored.get(k, {}).get("sha256") != sha(p))
     return {"changed": changed,
             "unchanged": sorted(k for k in files if k not in changed),
-            "removed": sorted(k for k in stored if k not in files)}
+            "removed": sorted(k for k in stored if k not in files and k not in skip)}
 
 
 IDENT = re.compile(r"[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+|[A-Z]{2,}-[0-9]+")
@@ -353,25 +375,27 @@ def render_coverage(wiki):
 def render(wiki):
     esc = html.escape
     files = wiki_docs(wiki)
-    scored, excluded = [], []
+    scored, dropped, skip = [], [], excluded(wiki)
     for key, e in load(wiki)["docs"].items():
         if key not in files:
             continue
         stale = sha(files[key]) != e.get("sha256")
-        (excluded if e["type"] == "제외" else scored).append((key, e, stale))
+        if key in skip:
+            e, stale = {"type": "제외", "reason": f"카드 화면에서 뺌 ({skip[key]})"}, False
+        (dropped if e["type"] == "제외" else scored).append((key, e, stale))
     pct = lambda e: (lambda s, n: s / n * 100 if n else None)(*rate(e["cells"]))
     scored.sort(key=lambda t: (pct(t[1]) is None, pct(t[1]) or 0, t[0]))
     vals = [p for p in (pct(e) for _, e, _ in scored) if p is not None]
     out = []
-    if not scored and not excluded:
+    if not scored and not dropped:
         out.append('<section class="card"><p class="empty">아직 채점한 문서가 없어요. '
                    '/chwijun-copilot:status 를 실행해 주세요</p></section>')
     else:
         avg = f"{sum(vals) / len(vals):.1f}%" if vals else "—"
-        stale_n = sum(s for *_, s in scored + excluded)
+        stale_n = sum(s for *_, s in scored + dropped)
         out.append(f'<section class="card hero"><div><div class="label">평균 채움률</div><div class="big">{avg}</div></div>'
                    f'<div class="stats"><span class="pill">채점 문서 {len(scored)}개</span>'
-                   f'<span class="pill">채점 후 수정됨 {stale_n}개</span><span class="pill">제외 {len(excluded)}개</span></div></section>')
+                   f'<span class="pill">채점 후 수정됨 {stale_n}개</span><span class="pill">제외 {len(dropped)}개</span></div></section>')
     out.append(render_skills(wiki))
     out.append(render_coverage(wiki))
     out.append(render_docs(wiki))
@@ -401,9 +425,9 @@ def render(wiki):
                    f'</summary><div class="gaps">{"".join(gaps) or "<p>부족한 칸이 없어요.</p>"}</div></details>')
     if scored:
         out.append("</section>")
-    if excluded:
-        out.append(f'<section class="card"><h2>채점에서 뺀 문서 {len(excluded)}개</h2><ul class="excl">'
-                   + "".join(f'<li>{esc(k)} — {esc(e.get("reason", ""))}</li>' for k, e, _ in excluded) + "</ul></section>")
+    if dropped:
+        out.append(f'<section class="card"><h2>채점에서 뺀 문서 {len(dropped)}개</h2><ul class="excl">'
+                   + "".join(f'<li>{esc(k)} — {esc(e.get("reason", ""))}</li>' for k, e, _ in dropped) + "</ul></section>")
     path = wiki / ".status" / "index.html"
     path.parent.mkdir(exist_ok=True)
     path.write_text(PAGE.replace("__BODY__", "\n".join(out)), encoding="utf-8")
