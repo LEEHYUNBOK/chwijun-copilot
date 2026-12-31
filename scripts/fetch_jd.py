@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 from http.client import HTTPSConnection
 from http.cookiejar import CookieJar
+from html.parser import HTMLParser
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
@@ -120,7 +121,31 @@ def wanted(url):
         "wanted-api", status, j.get("due_time") or "상시")
 
 
-IMG = re.compile(r"""<img\b(?:"[^"]*"|'[^']*'|[^>"'])*""", re.I)
+class Shown(HTMLParser):
+    """화면에 보이는 글자와 이미지. 주석·스크립트 속 내용은 표준 파서가 걸러 준다. imgs 값이 False면 받을 수 없는 모양이다."""
+    # ponytail: 실제 이미지 공고 9건이 모두 src="https://…" 모양. 지연 로딩 같은 다른 모양은 못 받은 것으로 센다
+    def __init__(self, page):
+        super().__init__()
+        self.imgs, self.parts, self.skip = {}, [], False
+        # 3.9는 주소 속 &region을 ®ion으로 바꾸므로 &를 감싸 넣고 글자는 나중에 푼다
+        self.feed(re.sub(r"&(?!#)", "&amp;", page.replace("&amp;", "&")))
+        self.close()
+        self.text = html.unescape("\n".join(self.parts))
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        src = a.get("src") or ""
+        self.skip = tag in ("script", "style")
+        if tag in ("img", "source"):  # <picture>의 source는 못 받은 것으로 센다
+            plain = src.startswith("https://") and not {"data-src", "srcset"} & set(a)
+            self.imgs[src if plain else self.get_starttag_text()] = plain
+
+    def handle_endtag(self, tag):
+        self.skip = False
+
+    def handle_data(self, data):
+        if data.strip() and not self.skip:
+            self.parts.append(data.strip())
 
 
 def public_connect(address, *a, **k):
@@ -148,18 +173,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def save_images(detail, limit=30, max_bytes=15_000_000, seconds=60):
+def save_images(imgs, limit=30, max_bytes=15_000_000, seconds=60):
     """본문 이미지를 임시 폴더에 받아 머리말에 넣을 줄로 돌려준다. 못 받은 것이 있으면 마지막 줄에 알린다."""
-    # ponytail: 실제 이미지 공고 9건이 모두 src="https://…" 모양. 지연 로딩 같은 다른 모양은 못 받은 것으로 센다
-    imgs = {}
-    for tag in IMG.findall(detail):
-        m = re.search(r'\ssrc="(https://[^"\s]+)"', tag)
-        plain = m and not re.search(r"\s(data-src|srcset)\s*=", tag, re.I)
-        imgs[m.group(1).replace("&amp;", "&") if plain else tag] = plain
     op, lines = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicHTTPSHandler(), NoRedirect()), []
 
     def work():
-        if {"https", "all"} & set(urllib.request.getproxies()):
+        # getproxies()는 NO_PROXY 하나만 있어도 OS 설정을 보지 않으므로 맥·윈도우 설정을 따로 합친다
+        system = [getattr(urllib.request, n, dict)() for n in ("getproxies_macosx_sysconf", "getproxies_registry")]
+        if {"https", "all"} & set().union(urllib.request.getproxies(), *system):
             return  # 프록시를 써야 하는 망에서는 직접 연결하지 않는다 — 못 받음으로 알린다
         for src in [s for s, plain in imgs.items() if plain][:limit]:
             try:
@@ -167,7 +188,8 @@ def save_images(detail, limit=30, max_bytes=15_000_000, seconds=60):
                 data = http(src, opener=op, timeout=10, limit=max_bytes, raw=True)
                 ext = next(e for m, e in ((b"\x89PNG", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF8", "gif"), (b"RIFF", "webp"))
                            if data.startswith(m) and len(data) < max_bytes)
-                path = os.path.join(tempfile.mkdtemp(prefix="jd_img_"), f"{len(lines) + 1}.{ext}")
+                # 치우는 일은 OS의 임시 폴더 정리에 맡긴다
+                path = os.path.join(tempfile.mkdtemp(prefix="chwijun_jd_img_"), f"{len(lines) + 1}.{ext}")
                 with open(path, "wb") as f:
                     f.write(data)
                 lines.append(f"- image: {path} (원본: {src})")
@@ -193,20 +215,22 @@ def saramin(url):
         fail(url, "og:title 없음 — 공고 소멸/마감으로 판단")
     detail = http(f"https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx={rec}",
                   opener=op, headers={"Referer": view})
-    detail = re.sub(r"<!--.*?-->", "", detail, flags=re.S)  # 주석에 지난 공고가 통째로 남아 있기도 하다
     # 사람인은 블라인드 채용이 아닌 공고에도 이 안내를 숨긴 채 남겨 둔다. 본문에 섞이면 학력 요건 판정이 틀어진다.
     # ponytail: 판정을 바꾸는 이 줄만 뺀다. 다른 숨은 서식은 빈 제목 정도라 둔다
     detail = re.sub(r'<tr id="blindCaution" style="display: ?none;?">\s*<td>[^<]*</td>\s*</tr>', "", detail)
-    body = strip_html(detail)
+    body, shown = strip_html(detail), Shown(detail)
+    # ponytail: 150자 기준은 실제 공고 88건에서 잡음(이미지 공고 101자 이하, 글자 공고 267자 이상)
+    image_only = shown.imgs and len(re.sub(r"[\W_]+", "", shown.text)) < 150
+    if image_only:
+        body = shown.text  # 이미지 공고는 주석에 지난 공고가 통째로 남아 있기도 해 보이는 글자만 쓴다
     # 회사명이 본문에 안 나오는 공고가 흔해 기계 판정은 오탐한다.
     # ponytail: 쿠키 플로우가 오배송(타 공고 서빙)의 근본 원인을 막고, 의미 대조는 호출자 몫.
     tokens = [t for t in re.findall(r"[가-힣A-Za-z0-9]{3,}", og["title"]) if t != "사람인"][:5]
     note = ("" if any(t in body for t in tokens)
             else "본문에 og:title 토큰 없음 — og:title 직무와 본문이 같은 공고인지 대조할 것")
     images = ()
-    # ponytail: 150자 기준은 실제 공고 88건에서 잡음(이미지 공고 101자 이하, 글자 공고 267자 이상)
-    if len(re.sub(r"[\W_]+", "", strip_html(IMG.sub("<img", detail)))) < 150 and "<img" in detail.lower():
-        images = save_images(detail)
+    if image_only:
+        images = save_images(shown.imgs)
         note = " / ".join(filter(None, [note, "본문 글자가 적고 이미지가 있음 — 아래 이미지를 열어 읽을 것"]))
     out(og["title"], "", (og.get("description", "") + "\n\n" + body).strip(), url,
         "saramin(cookie)", note=note, images=images)

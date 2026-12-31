@@ -30,6 +30,7 @@ try: f.http("https://a.example/1.png", opener=Cut(), limit=1000, raw=True); rais
 except OSError: pass
 got = []
 f.urllib.request.getproxies = lambda: {}
+f.urllib.request.getproxies_macosx_sysconf = f.urllib.request.getproxies_registry = dict
 def run(detail, title="총무담당 채용"):
     def http(u, raw=False, **k):
         if raw:
@@ -48,12 +49,23 @@ assert "이미지" not in run('<!-- <img src="https://a.example/old.png"> -->')
 o = run('<!-- <p>' + "지난 공고 " * 90 + '</p><img src="https://a.example/old.png"> --><img src="https://a.example/1.png">')
 assert "지난" not in o and o.count("- image") == 1 and "1.png" in o, o
 assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png" SRCSET ="x">')
-assert "- image 못 받음: 1장" in run('<IMG SRC="https://a.example/1.png">')
+assert "1.png" in run('<IMG SRC="https://a.example/1.png">')
+o = run("""<img title='미리 보기 src="https://a.example/preview.png"' src="https://a.example/body.png">""")
+assert "body.png" in o and "preview.png)" not in o, o
+assert "- image 못 받음: 1장" in run('<picture><source srcset="https://a.example/b.png"><img src="https://a.example/1.png"></picture>')
+assert "대졸 이상" in run('<div title="<!--"><p>대졸 이상</p><img src="https://a.example/1.png"></div><!-- 끝 -->')
+run('<img src="https://a.example/1.png?a=1&#38;b=2">'); assert got[-1].endswith("?a=1&b=2"), got[-1]
+assert "대졸 이상" in run('<script>const m = "<!--";</script><p>대졸 이상</p><!-- 끝 -->')
+assert "이미지" not in run('<script>const s = "<img src=x>";</script>')
 assert "%EA%B3%B5%EA%B3%A0.png" in run('<img src="https://a.example/공고.png">') and got[-1].isascii()
 assert "2.png" in run('<img alt="지원 > 접수" src="https://a.example/2.png">')
 assert "- image: " in run('<img alt="지원 > 접수" src="https://a.example/2.png?s=' + "a" * 300 + '">')
 f.urllib.request.getproxies = lambda: {"all": "http://proxy.example:1"}
 assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
+f.urllib.request.getproxies = lambda: {"no": "localhost"}  # NO_PROXY만 있으면 getproxies()가 OS 프록시를 가린다
+f.urllib.request.getproxies_macosx_sysconf = lambda: {"https": "http://proxy.example:1"}
+assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
+f.urllib.request.getproxies_macosx_sysconf = dict
 f.urllib.request.getproxies = lambda: {}
 text = "총무담당 업무 " * 60
 assert run("<p>" + text + '</p><img src="https://a.example/logo.png">') == ("# 총무담당 채용\n- source: saramin(cookie)\n"
@@ -70,7 +82,7 @@ for ip in ("10.0.0.5", "127.0.0.1", "169.254.169.254", "::1", "fec0::1", "93.184
     except OSError: pass
 assert dialed == ["93.184.216.34"], dialed  # 내부망에는 연결을 시도조차 하지 않는다
 f.http = lambda *a, **k: time.sleep(5)
-t0 = time.monotonic(); assert f.save_images('<img src="https://a.example/1.png">', seconds=0.2) == ["- image 못 받음: 1장"] and time.monotonic() - t0 < 2
+t0 = time.monotonic(); assert f.save_images({"https://a.example/1.png": True}, seconds=0.2) == ["- image 못 받음: 1장"] and time.monotonic() - t0 < 2
 f.tempfile.mkdtemp = lambda **k: "/없는폴더"
 assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
 assert f.NoRedirect().redirect_request(None, None, 302, "", {}, "http://127.0.0.1") is None
