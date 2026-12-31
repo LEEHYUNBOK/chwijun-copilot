@@ -16,6 +16,11 @@ class R:
 assert f.http("https://a.example", opener=R("총무 똠방".encode("cp949"))) == f.http("https://a.example", opener=R("총무 똠방".encode())) == "총무 똠방"
 assert f.http("https://a.example", opener=R("총무".encode() + b"\xff")).startswith("총무")
 assert f.http("https://a.example", opener=R("징".encode("cp949"), "text/html; Charset=EUC-KR")) == "징"
+assert f.http("https://a.example", opener=R("징".encode("cp949"), "text/html; charset=cp949")) == "징"
+assert f.http("https://a.example", opener=R('<meta charset="euc-kr">징'.encode("cp949"))).endswith("징")
+assert f.http("https://a.example", opener=R('<meta charset="utf-8">징'.encode())).endswith("징")
+h = f.drop_hidden('<div hidden>가<div>나</div>다</div><p style="color:red; display: none">라</p><input hidden><p class="a hidden b">마</p><p title="x hidden ">바</p>')
+assert f.strip_html(h).split() == ["마", "바"], h
 JD = "<p>담당업무: " + "비품 구매 " * 40 + "</p><p>자격요건: 총무 2년</p>"
 def run(url, detail):
     seen = []
@@ -34,6 +39,7 @@ for url, want in (("https://www.jobkorea.co.kr/Recruit/GI_Read/12?Oem_Code=C1", 
     got, o = run(url, "<p>" + "로그인 후 이용할 수 있습니다. " * 20 + "</p>"); assert "글자로 읽지 못함" in o, o
     for e in (f.urllib.error.HTTPError(url, 403, "x", {}, None), f.HTTPException("끊김")):
         got, o = run(url, e); assert "글자로 읽지 못함" in o and "경력 2년" in o, o  # 상세요강만 막힌 경우
+    got, o = run(url, "<div hidden>" + JD + "</div>"); assert "글자로 읽지 못함" in o and "비품 구매" not in o, o
     got, o = run(url, JD + '<IMG src="/a.png">'); assert "이미지도 있음" in o, o
 f.http = lambda u, **k: ""; f.sys.argv = ["x", url]
 try:

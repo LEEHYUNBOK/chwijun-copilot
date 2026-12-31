@@ -32,7 +32,10 @@ def http(url, data=None, headers=None, opener=None, timeout=20):
     r = op.open(req, timeout=timeout)
     body = r.read()
     # 인크루트처럼 EUC-KR로 주는 곳이 있다. cp949가 그 상위 집합이고, 한글 CP949 문서는 UTF-8로 풀리지 않는다
-    euckr = "euc-kr" in (r.headers.get("Content-Type") or "").lower()
+    # 짧은 글은 다른 인코딩으로도 풀려 버리므로, 헤더나 <meta>에 적힌 인코딩을 먼저 따른다
+    declared = (r.headers.get("Content-Type") or "") + " ".join(
+        re.findall(r"<meta[^>]*charset[^>]*>", body[:4096].decode("ascii", "replace"), re.I))
+    euckr = re.search(r"euc-kr|cp949|ks_c_5601", declared, re.I)
     for enc in ("cp949", "utf-8") if euckr else ("utf-8", "cp949"):
         try:
             return body.decode(enc)
@@ -54,6 +57,25 @@ def strip_html(s):
     s = html.unescape(s)
     s = re.sub(r"[ \t]+", " ", s)
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
+
+
+def drop_hidden(s):
+    """hidden 속성이나 인라인 display:none으로 화면에 안 보이는 요소를 뺀다(CSS 파일로 숨긴 것은 모른다)."""
+    attr = r"""(?:[^>"']|"[^"]*"|'[^']*')*?"""
+    hide = r"""(?:hidden(?=[\s=/>])|style\s*=\s*(?:"[^"]*display\s*:\s*none[^"]*"|'[^']*display\s*:\s*none[^']*'))"""
+    pos = 0
+    while m := re.compile(rf"<(\w+)\b{attr}\s{hide}{attr}>", re.I).search(s, pos):
+        depth, end = 1, None
+        for t in re.compile(rf"<(/?){m.group(1)}\b{attr}>", re.I).finditer(s, m.end()):
+            depth += -1 if t.group(1) else 1
+            if not depth:
+                end = t.end()
+                break
+        if end:
+            s, pos = s[:m.start()] + " " + s[end:], m.start()
+        else:  # <input hidden>처럼 닫는 태그가 없음
+            pos = m.end()
+    return s
 
 
 def next_data(page_html):
@@ -233,7 +255,7 @@ def board(url):
     detail_url = next(d.format(m.group(1)) for p, d in DETAIL for m in [re.search(p, url, re.I)] if m)
     page = http(url)
     try:
-        raw = re.sub(r"<!--.*?-->", "", http(detail_url, headers={"Referer": url}), flags=re.S)
+        raw = drop_hidden(re.sub(r"<!--.*?-->", "", http(detail_url, headers={"Referer": url}), flags=re.S))
     except (OSError, HTTPException):  # 상세요강만 막히거나 끊겨도 공고 화면은 살린다
         raw = ""
     detail, note = strip_html(raw), ""
