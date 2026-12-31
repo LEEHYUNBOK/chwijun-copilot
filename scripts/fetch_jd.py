@@ -32,9 +32,11 @@ def http(url, data=None, headers=None, opener=None, timeout=20):
     r = op.open(req, timeout=timeout)
     body = r.read()
     # 인크루트처럼 EUC-KR로 주는 곳이 있다. cp949가 그 상위 집합이고, 한글 CP949 문서는 UTF-8로 풀리지 않는다
-    # 짧은 글은 다른 인코딩으로도 풀려 버리므로, 헤더나 <meta>에 적힌 인코딩을 먼저 따른다
-    declared = (r.headers.get("Content-Type") or "") + " ".join(
-        re.findall(r"<meta[^>]*charset[^>]*>", body[:4096].decode("ascii", "replace"), re.I))
+    # 짧은 글은 다른 인코딩으로도 풀려 버리므로, 헤더, 없으면 <meta>에 적힌 인코딩을 먼저 따른다
+    declared = r.headers.get("Content-Type") or ""
+    if "charset" not in declared.lower():
+        head = re.sub(r"<!--.*?-->", "", body[:4096].decode("ascii", "replace"), flags=re.S)
+        declared = " ".join(re.findall(r"<meta[^>]*charset[^>]*>", head, re.I))
     euckr = re.search(r"euc-kr|cp949|ks_c_5601", declared, re.I)
     for enc in ("cp949", "utf-8") if euckr else ("utf-8", "cp949"):
         try:
@@ -62,7 +64,8 @@ def strip_html(s):
 def drop_hidden(s):
     """hidden 속성이나 인라인 display:none으로 화면에 안 보이는 요소를 뺀다(CSS 파일로 숨긴 것은 모른다)."""
     attr = r"""(?:[^>"']|"[^"]*"|'[^']*')*?"""
-    hide = r"""(?:hidden(?=[\s=/>])|style\s*=\s*(?:"[^"]*display\s*:\s*none[^"]*"|'[^']*display\s*:\s*none[^']*'))"""
+    none = r"(?<![\w-])display\s*:\s*none"
+    hide = rf"""(?:hidden(?=[\s=/>])|style\s*=\s*(?:"[^"]*{none}[^"]*"|'[^']*{none}[^']*'|[^\s"'>]*{none}))"""
     pos = 0
     while m := re.compile(rf"<(\w+)\b{attr}\s{hide}{attr}>", re.I).search(s, pos):
         depth, end = 1, None
@@ -262,6 +265,7 @@ def board(url):
     # ponytail: 글자가 150자 이상이고 업무와 자격을 가리키는 낱말이 있어야 상세요강으로 본다.
     # 실제 공고 22건에서 이미지·빈 화면과 글자 공고가 이 기준으로 갈렸다
     if not (len(re.sub(r"[\W_]+", "", detail)) >= 150
+            and not re.search(r"(불러올|찾을|확인할|이용할|볼) 수 (없|있)습니다|종료된 (채용)?공고", detail[:300])
             and re.search(r"업무|직무|responsib|duties|what you", detail, re.I)
             and re.search(r"자격|경력|학력|우대|qualific|require|experience", detail, re.I)):
         if not detail.strip("- \n") and "<img" not in raw.lower() and len(strip_html(page)) < 300:

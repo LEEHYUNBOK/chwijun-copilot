@@ -110,7 +110,7 @@ Things generic job tools don't know, written into the skill bodies — each one 
 - **Wanted (원티드) ghost postings** — listed but `status: close` means do not register
 - **Saramin (사람인) detail pages require cookies** — without them you silently get a *different posting's* body; fetch_jd.py handles the cookie dance
 - **Saramin is an excerpt** — companies with their own ATS have the authoritative posting there
-- **8 posting sources** — Wanted · Saramin · Jasoseol · LG Careers · Greenhouse · Ashby · greetinghr (hosted/embedded) · generic Next.js/HTML
+- **11 posting sources** — Wanted · Saramin · Jasoseol · LG Careers · Greenhouse · Ashby · greetinghr (hosted/embedded) · JobKorea · Incruit · CATCH · generic Next.js/HTML
 - **One follow-up per company** — Korean convention; a second inquiry backfires
 
 ## Config
