@@ -90,6 +90,10 @@ def q(url, key):
     return urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get(key, [None])[0]
 
 
+IMG_NOTE = ("상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, "
+            "그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것")
+UNSURE = "메뉴나 회사 소개만 있을 수 있음 — 이 공고의 담당업무나 자격요건이 없으면 판정하지 말고 붙여넣기를 요청할 것"
+
 # ---------- ATS별 핸들러 ----------
 
 def wanted(url):
@@ -191,14 +195,16 @@ def ashby(url):
         url, "ashby-api", note=job.get("location", ""))
 
 
-def greeting(url):
-    nd = next_data(http(url))
+def greeting(url, nd=None):
+    nd = nd or next_data(http(url))
     if not nd:
         fail(url, "__NEXT_DATA__ 없음")
     for qr in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
         if "getOpeningById" in str(qr.get("queryKey", "")):
             o = qr["state"]["data"]["data"]["openingsInfo"]
             c = o.get("careerInfo") or {}
+            if not re.search(r"\w", strip_html(o.get("detail") or "")):
+                fail(url, "상세요강이 이미지뿐이거나 비어 있음")
             out(o.get("title"), "", strip_html(o.get("detail", "")), url, "greetinghr",
                 deadline=str(o.get("dueDate") or ""),
                 note=f"요구 연차 {c.get('from')}~{c.get('to')}")
@@ -228,8 +234,32 @@ def linkareer(url):
     place = place or ", ".join(r.get("name") or "" for r in act.get("regions") or [])
     out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}", url, "linkareer", status,
         datetime.fromtimestamp(close / 1000, timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") if close else "",
-        "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, 그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
-        if "<img" in raw.lower() else "")
+        IMG_NOTE if "<img" in raw.lower() else "")
+
+
+def ninehire(url, props):
+    rec, post = props["recruitment"], props["jobPosting"]
+    raw = post.get("content") or post.get("content_english") or ""
+    text = strip_html(raw)
+    if not re.search(r"\w", text):
+        fail(url, "상세요강이 이미지뿐이거나 비어 있음")
+    status = rec.get("status") or ""
+    if status != "in_progress" or post.get("isActive") is False:
+        status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
+    end = rec.get("endAt")  # UTC로 온다
+    if end:
+        end = datetime.strptime(end[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=9)
+    career = rec.get("career") or {}
+    years = career.get("range") or {}
+    need = {"irrelevant": "경력 무관", "experienced": "경력"}.get(career.get("type"), career.get("type") or "적혀 있지 않음")
+    if years.get("over"):
+        need += f" {years['over']}년 이상"
+    if years.get("below"):
+        need += f" {years['below']}년 이하"
+    place = " / ".join(p.get("addressName") or p.get("placeName") or "" for p in rec.get("jobLocations") or [])
+    out(rec.get("externalTitle"), rec.get("companyName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n요구 경력: {need}", url, "ninehire", status,
+        end.strftime("%Y-%m-%d %H:%M") if end else "채용 시 마감" if rec.get("deadlineType") == "until_filled" else "",
+        "상세요강에 이미지도 있어 빠진 내용이 있을 수 있음. " + UNSURE if "<img" in raw.lower() else "")
 
 
 def page_title(page):
@@ -242,15 +272,22 @@ def generic(url):
     page = http(url)
     nd = next_data(page)
     if nd:
+        # 채용 시스템을 회사 도메인으로 쓰는 곳은 주소로 알 수 없어 데이터 모양으로 알아본다
+        props = (nd.get("props") or {}).get("pageProps") or {}
+        state = props.get("dehydratedState")
+        if isinstance(state, dict) and "getOpeningById" in str([q.get("queryKey") for q in state.get("queries") or []]):
+            return greeting(url, nd)
+        if props.get("recruitment") and props.get("jobPosting"):
+            return ninehire(url, props)
         chunks = long_strings(nd)
         if chunks:
             out(page_title(page), "", "\n\n---\n\n".join(strip_html(c) for c in chunks[:8]),
-                url, "next-data(generic)", note="구조 미상 — 긴 텍스트 필드만 추출")
+                url, "next-data(generic)", note="구조 미상 — 긴 텍스트 필드만 추출. " + UNSURE)
             return
     body = strip_html(page)
     if len(body) < 300:
         fail(url, f"본문이 비어 있음({len(body)}자) — JS 렌더링 페이지로 추정")
-    out(page_title(page), "", body, url, "html(generic)")
+    out(page_title(page), "", body, url, "html(generic)", note=UNSURE)
 
 
 ROUTES = [
