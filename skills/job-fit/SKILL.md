@@ -33,7 +33,7 @@ description: 채용공고 URL을 받아 사용자의 검증 프로필과 적합�
 python3 "<스킬 베이스 디렉터리>/../../scripts/fetch_jd.py" <URL>
 ```
 
-원티드(유령공고 status 체크 포함) · 사람인(쿠키 절차 포함) · 자소설닷컴 · LG Careers · Greenhouse · Ashby · greetinghr · 일반 Next.js/HTML을 처리한다. 출력 헤더의 `status`/`note` 경고를 그대로 따른다(예: 원티드 close = 등록 금지, 사람인 "og:title 토큰 없음" = 본문과 og:title이 같은 공고인지 대조).
+원티드(유령공고 status 체크 포함) · 사람인(쿠키 절차 포함) · 자소설닷컴 · LG Careers · Greenhouse · Ashby · greetinghr · 잡코리아 · 인크루트 · 캐치 · 일반 Next.js/HTML을 처리한다. 출력 헤더의 `status`/`note` 경고를 그대로 따른다(예: 원티드 close = 등록 금지, 사람인 "og:title 토큰 없음" = 본문과 og:title이 같은 공고인지 대조, "상세요강을 글자로 읽지 못함" = 판정에 "잠정"을 붙이고 상세요강 붙여넣기 요청).
 
 `retrieved=false`로 exit 1이면: WebFetch를 한 번 시도해 보고, 그래도 비면 사용자에게 본문 붙여넣기를 요청한다. 창작 금지.
 

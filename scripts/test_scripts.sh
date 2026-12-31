@@ -6,6 +6,43 @@ fail=0
 
 python3 -m py_compile fetch_jd.py track_add.py check_voice.py status.py cards.py || fail=1
 
+# fetch_jd: EUC-KR 페이지를 읽고, 잡코리아·인크루트·캐치는 상세요강 주소까지 읽는다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd 채용 사이트 상세요강"; fail=1; }
+import contextlib, io, fetch_jd as f
+class R:
+    def __init__(s, body, ct="text/html"): s.b = body; s.headers = {"Content-Type": ct}
+    def open(s, *a, **k): return s
+    def read(s): return s.b
+assert f.http("https://a.example", opener=R("총무 똠방".encode("cp949"))) == f.http("https://a.example", opener=R("총무 똠방".encode())) == "총무 똠방"
+assert f.http("https://a.example", opener=R("총무".encode() + b"\xff")).startswith("총무")
+assert f.http("https://a.example", opener=R("징".encode("cp949"), "text/html; Charset=EUC-KR")) == "징"
+JD = "<p>담당업무: " + "비품 구매 " * 40 + "</p><p>자격요건: 총무 2년</p>"
+def run(url, detail):
+    seen = []
+    def http(u, **k):
+        seen.append(u)
+        if len(seen) == 2 and isinstance(detail, Exception): raise detail
+        return detail if len(seen) == 2 else "<title>공고</title><p>경력 2년</p>" + "<p>공고 화면</p>" * 99
+    f.http = http; b = io.StringIO(); f.sys.argv = ["x", url]
+    with contextlib.redirect_stdout(b): f.main()
+    return seen[-1], b.getvalue()
+for url, want in (("https://www.jobkorea.co.kr/Recruit/GI_Read/12?Oem_Code=C1", "GI_Read_Comt_Ifrm?Gno=12"),
+                  ("https://job.incruit.com/jobdb_info/jobpost.asp?src=a&job=34#tab&job=56", "jobpostcont.asp?job=34"),
+                  ("https://www.catch.co.kr/NCS/RecruitInfoDetails/56", "recruitDetail/56")):
+    got, o = run(url, JD); assert got.endswith(want) and "비품 구매" in o and "경력 2년" in o and "- note" not in o, o
+    got, o = run(url, "<!-- " + "주석 글자 " * 60 + ' --><img src="/a.png">'); assert "글자로 읽지 못함" in o and "주석 글자" not in o, o
+    got, o = run(url, "<p>" + "로그인 후 이용할 수 있습니다. " * 20 + "</p>"); assert "글자로 읽지 못함" in o, o
+    for e in (f.urllib.error.HTTPError(url, 403, "x", {}, None), f.HTTPException("끊김")):
+        got, o = run(url, e); assert "글자로 읽지 못함" in o and "경력 2년" in o, o  # 상세요강만 막힌 경우
+    got, o = run(url, JD + '<IMG src="/a.png">'); assert "이미지도 있음" in o, o
+f.http = lambda u, **k: ""; f.sys.argv = ["x", url]
+try:
+    with contextlib.redirect_stdout(io.StringIO()): f.main()
+    raise AssertionError("빈 공고가 통과")
+except SystemExit as e: assert e.code == 1
+got, o = run("https://a.example/p?u=https://www.jobkorea.co.kr/Recruit/GI_Read/12", "x"); assert "jobkorea.co.kr/Recruit/GI_Read_Comt" not in got, got
+EOF
+
 # fetch_jd: 숨긴 "블라인드 채용" 안내는 빼고, 화면에 보이는 안내는 남긴다
 python3 - <<'EOF' || { echo "FAIL: fetch_jd blindCaution"; fail=1; }
 import contextlib, io, fetch_jd as f
