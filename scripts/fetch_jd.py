@@ -215,8 +215,8 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    # 주석을 빼고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
-    body = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
+    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
+    body = re.sub(r"<(?![a-zA-Z/])", "&lt;", re.sub(r"<!--.*?-->", "", raw, flags=re.S))
     text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
     origin = act.get("applyDetail") or "없음"
     home = act.get("homepageURL") or "없음"
@@ -233,7 +233,7 @@ def linkareer(url):
     out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
         deadline,
         "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, 그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
-        if "<img" in raw.lower() else "")
+        if "<img" in body.lower() else "")
 
 
 def page_title(page):

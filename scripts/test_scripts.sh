@@ -45,6 +45,7 @@ assert next(h for p, h in f.ROUTES if f.re.search(p, "https://linkareer.com/acti
 rc, o = run('<p><a href="https://a.example/7" title="지원 > 자세히"><img src="x"></a></p>'); assert rc == 1, o
 rc, o = run('<!-- 상세 > 안내 --><img src="x">'); assert rc == 1, o
 rc, o = run('<p><code>A="</code></p><p>필수 자격: SQL</p><p><code>"</code></p>'); assert rc == 0 and "필수 자격: SQL" in o, o
+rc, o = run('<p>필수: 경력 < 3년</p><p>우대: SQL</p><!-- <img src="old"> -->'); assert rc == 0 and "필수: 경력 < 3년" in o and "이미지도 있음" not in o, o
 rc, o = run('<img src="x">', applyDetail=None, homepageURL="https://a.example"); assert rc == 1 and "원문·지원: 없음" in o and "홈페이지: https://a.example" in o, o
 assert any(f.re.search(p, "http://linkareer.com:80/activity/7") for p, h in f.ROUTES if h is f.linkareer)
 rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o
