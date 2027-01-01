@@ -42,19 +42,19 @@ class Page(HTMLParser):
     """화면에 보이는 글자와 이미지 수. 주석·속성값·글자로 쓴 < 를 태그와 헷갈리지 않는다."""
     def __init__(self, s):
         super().__init__()
-        self.text, self.imgs, self.skip = [], 0, ""
+        self.text, self.imgs, self.skip = [], 0, []
         self.feed(s)
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        if not self.skip and tag in ("style", "script", "noscript", "template"):
-            self.skip = tag
+        if tag in ("style", "script", "noscript", "template"):
+            self.skip.append(tag)
         self.imgs += tag == "img" and not self.skip
         self.text.append({"br": "\n", "li": "- "}.get(tag, " "))
 
     def handle_endtag(self, tag):
-        if tag == self.skip:
-            self.skip = ""
+        if self.skip and tag == self.skip[-1]:
+            self.skip.pop()
         self.text.append("\n" if re.fullmatch(r"br|p|li|div|h[1-6]|tr", tag) else " ")
 
     def handle_data(self, data):
@@ -219,7 +219,7 @@ def opening(nd):
     """그리팅 페이지 데이터의 공고. 없으면 None"""
     try:
         return next(q["state"]["data"]["data"]["openingsInfo"] for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]
-                    if "getOpeningById" in str(q["queryKey"]))
+                    if re.search(r"\bgetOpeningById\b", str(q.get("queryKey"))))
     except (KeyError, TypeError, StopIteration):
         return None
 
