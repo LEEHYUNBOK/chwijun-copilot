@@ -52,18 +52,18 @@ rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없�
 EOF
 
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
-cat > /tmp/cv_bad.md <<'EOF'
+cat > /tmp/cv_bad_$$.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.
 EOF
-out=$(python3 check_voice.py /tmp/cv_bad.md); rc=$?
+out=$(python3 check_voice.py /tmp/cv_bad_$$.md); rc=$?
 [ $rc -eq 1 ] || { echo "FAIL: bad fixture rc=$rc"; fail=1; }
 echo "$out" | grep -q '접속사' || { echo "FAIL: 접속사 미검출"; fail=1; }
 echo "$out" | grep -q '쉼표' || { echo "FAIL: 쉼표 미검출"; fail=1; }
 echo "$out" | grep -q '감정문장' || { echo "FAIL: 감정문장 미검출"; fail=1; }
 
 # check_voice: 깨끗한 픽스처 + 금지어 파일 없음 → exit 0
-echo "데이터를 정제하고 모델을 검증했다." > /tmp/cv_ok.md
-python3 check_voice.py --banned /tmp/없는파일.txt /tmp/cv_ok.md >/dev/null
+echo "데이터를 정제하고 모델을 검증했다." > /tmp/cv_ok_$$.md
+python3 check_voice.py --banned /tmp/없는파일.txt /tmp/cv_ok_$$.md >/dev/null
 [ $? -eq 0 ] || { echo "FAIL: clean fixture"; fail=1; }
 
 # check_voice: --banned만 주고 파일 누락 → exit 2 (트레이스백 아님)
@@ -73,6 +73,7 @@ python3 check_voice.py --banned 2>/dev/null
 # check_voice: 대상 파일이 없음 → exit 2 (트레이스백 아님)
 python3 check_voice.py /tmp/cv_없는파일_$$.md >/dev/null 2>&1
 [ $? -eq 2 ] || { echo "FAIL: 없는 대상 파일이 exit 2가 아님"; fail=1; }
+rm -f /tmp/cv_bad_$$.md /tmp/cv_ok_$$.md
 
 # track_add: --ds 누락 → exit 2
 python3 track_add.py --title t --company c --url u >/dev/null 2>&1
