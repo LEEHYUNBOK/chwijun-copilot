@@ -83,10 +83,14 @@ duty = "담당업무: 비품 관리 " * 30
 def run(props):
     f.http = lambda u, **k: '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": props}}) + "</script>"
     sys.argv, b = ["fetch_jd.py", " https://a.example/jobs/1"], io.StringIO()
+    last.__defaults__ = (b,)
     with contextlib.redirect_stdout(b): f.main()
     return b.getvalue()
+def last(b=None): return b.getvalue()
 for props in ({"recruitment": {"section": "x"}, "jobPosting": {"description": duty}}, {"dehydratedState": {"queries": [{"queryKey": ["getOpeningById", 7], "state": {"data": {"d": "x"}}}]}, "d": duty}):
     o = run(props); assert "next-data(generic)" in o and "비품 관리" in o, o
+try: run({"recruitment": {"externalTitle": "총무", "companyName": "가상상사", "status": "in_progress", "endAt": "2027-01-10T14:59:59.000Z", "jobLocations": [{"addressName": "서울"}]}, "jobPosting": {"content": '<img src="jd.png">'}}); assert False
+except SystemExit as e: assert e.code == 1 and "가상상사, 근무지 서울" in last() and "마감 2027-01-10 23:59" in last(), last()
 EOF
 
 # check_voice: 위반 픽스처 → exit 1, 검출 3종

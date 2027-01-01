@@ -47,9 +47,9 @@ class Page(HTMLParser):
         self.close()
 
     def handle_starttag(self, tag, attrs):
-        if not self.skip and tag in ("style", "script", "noscript"):
+        if not self.skip and tag in ("style", "script", "noscript", "template"):
             self.skip = tag
-        self.imgs += tag == "img"
+        self.imgs += tag == "img" and not self.skip
         self.text.append({"br": "\n", "li": "- "}.get(tag, " "))
 
     def handle_endtag(self, tag):
@@ -219,7 +219,7 @@ def opening(nd):
     """그리팅 페이지 데이터의 공고. 없으면 None"""
     try:
         return next(q["state"]["data"]["data"]["openingsInfo"] for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]
-                    if "getOpeningById" in q["queryKey"])
+                    if "getOpeningById" in str(q["queryKey"]))
     except (KeyError, TypeError, StopIteration):
         return None
 
@@ -267,10 +267,9 @@ def linkareer(url):
 
 def ninehire(url, props):
     rec, post = props["recruitment"], props["jobPosting"]
-    raw = post.get("content") or post.get("content_english") or ""
+    raws = [post.get(k) or "" for k in ("content", "content_english")]
+    raw = next((x for x in raws if re.search(r"\w", strip_html(x))), raws[0])
     text = strip_html(raw)
-    if not re.search(r"\w", text):
-        fail(url, "상세요강이 이미지뿐이거나 비어 있음")
     status = rec.get("status") or ""
     if status != "in_progress" or post.get("isActive") is False:
         status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
@@ -285,8 +284,10 @@ def ninehire(url, props):
     if years.get("below"):
         need += f" {years['below']}년 이하"
     place = " / ".join(p.get("addressName") or p.get("placeName") or "" for p in rec.get("jobLocations") or [])
-    out(rec.get("externalTitle"), rec.get("companyName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n요구 경력: {need}", url, "ninehire", status,
-        end.strftime("%Y-%m-%d %H:%M") if end else "채용 시 마감" if rec.get("deadlineType") == "until_filled" else "",
+    end = end.strftime("%Y-%m-%d %H:%M") if end else "채용 시 마감" if rec.get("deadlineType") == "until_filled" else ""
+    if not re.search(r"\w", text):
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — {rec.get('externalTitle')} — {rec.get('companyName')}, 근무지 {place or '적혀 있지 않음'}, 요구 경력 {need}, 마감 {end or '적혀 있지 않음'}, 상태 {status}")
+    out(rec.get("externalTitle"), rec.get("companyName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n요구 경력: {need}", url, "ninehire", status, end,
         "상세요강에 이미지도 있어 빠진 내용이 있을 수 있음. " + UNSURE if Page(raw).imgs else "")
 
 
@@ -304,7 +305,7 @@ def generic(url):
         props = (nd.get("props") or {}).get("pageProps") or {}
         if opening(nd):
             return greeting(url, nd)
-        rec, post = props.get("recruitment"), props.get("jobPosting")
+        rec, post = (props.get("recruitment"), props.get("jobPosting")) if isinstance(props, dict) else (None, None)
         if isinstance(rec, dict) and isinstance(post, dict) and "externalTitle" in rec and ("content" in post or "content_english" in post):
             return ninehire(url, props)
         chunks = long_strings(nd)
