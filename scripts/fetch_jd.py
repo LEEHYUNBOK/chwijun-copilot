@@ -39,12 +39,19 @@ def get_json(url, **kw):
 
 def strip_html(s):
     s = re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", s, flags=re.S | re.I)
+    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
+    s = re.sub(r"<(?![a-zA-Z/!?])", "&lt;", re.sub(r"<!--.*?-->", "", s, flags=re.S))
+    s = re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", s)
     s = re.sub(r"<(br|/p|/li|/div|/h[1-6]|/tr)[^>]*>", "\n", s, flags=re.I)
     s = re.sub(r"<li[^>]*>", "- ", s, flags=re.I)
     s = re.sub(r"<[^>]+>", " ", s)
     s = html.unescape(s)
     s = re.sub(r"[ \t]+", " ", s)
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
+
+
+def has_img(raw):
+    return "<img" in re.sub(r"<!--.*?-->", "", raw, flags=re.S).lower()
 
 
 def next_data(page_html):
@@ -200,11 +207,11 @@ def greeting(url, nd=None):
     if not nd:
         fail(url, "__NEXT_DATA__ 없음")
     for qr in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
-        if "getOpeningById" in str(qr.get("queryKey", "")):
+        if "getOpeningById" in (qr.get("queryKey") or []):
             o = qr["state"]["data"]["data"]["openingsInfo"]
             c = o.get("careerInfo") or {}
             if not re.search(r"\w", strip_html(o.get("detail") or "")):
-                fail(url, "상세요강이 이미지뿐이거나 비어 있음")
+                fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — {o.get('title')}, 마감 {o.get('dueDate') or '적혀 있지 않음'}, 요구 연차 {c.get('from')}~{c.get('to')}")
             out(o.get("title"), "", strip_html(o.get("detail", "")), url, "greetinghr",
                 deadline=str(o.get("dueDate") or ""),
                 note=f"요구 연차 {c.get('from')}~{c.get('to')}")
@@ -221,9 +228,7 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
-    body = re.sub(r"<(?![a-zA-Z/])", "&lt;", re.sub(r"<!--.*?-->", "", raw, flags=re.S))
-    text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
+    text = strip_html(raw)
     origin = act.get("applyDetail") or "없음"
     home = act.get("homepageURL") or "없음"
     status = act.get("status") or ""
@@ -238,7 +243,7 @@ def linkareer(url):
         fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문·지원: {origin} / 회사 홈페이지: {home} / {act.get('title')} — {act.get('organizationName')}, 근무지 {place or '적혀 있지 않음'}, 마감 {deadline or '적혀 있지 않음'}, 상태 {status}")
     out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
         deadline,
-        IMG_NOTE if "<img" in body.lower() else "")
+        IMG_NOTE if has_img(raw) else "")
 
 
 def ninehire(url, props):
@@ -263,7 +268,7 @@ def ninehire(url, props):
     place = " / ".join(p.get("addressName") or p.get("placeName") or "" for p in rec.get("jobLocations") or [])
     out(rec.get("externalTitle"), rec.get("companyName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n요구 경력: {need}", url, "ninehire", status,
         end.strftime("%Y-%m-%d %H:%M") if end else "채용 시 마감" if rec.get("deadlineType") == "until_filled" else "",
-        "상세요강에 이미지도 있어 빠진 내용이 있을 수 있음. " + UNSURE if "<img" in raw.lower() else "")
+        "상세요강에 이미지도 있어 빠진 내용이 있을 수 있음. " + UNSURE if has_img(raw) else "")
 
 
 def page_title(page):
@@ -279,9 +284,10 @@ def generic(url):
         # 채용 시스템을 회사 도메인으로 쓰는 곳은 주소로 알 수 없어 데이터 모양으로 알아본다
         props = (nd.get("props") or {}).get("pageProps") or {}
         state = props.get("dehydratedState")
-        if isinstance(state, dict) and "getOpeningById" in str([q.get("queryKey") for q in state.get("queries") or []]):
+        if isinstance(state, dict) and any("getOpeningById" in (q.get("queryKey") or []) for q in state.get("queries") or []):
             return greeting(url, nd)
-        if props.get("recruitment") and props.get("jobPosting"):
+        rec, post = props.get("recruitment"), props.get("jobPosting")
+        if isinstance(rec, dict) and isinstance(post, dict) and "externalTitle" in rec and "content" in post:
             return ninehire(url, props)
         chunks = long_strings(nd)
         if chunks:

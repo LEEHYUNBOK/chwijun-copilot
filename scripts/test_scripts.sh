@@ -74,6 +74,20 @@ rc, o = nine('<p><img src="x"></p>'); assert rc == 1 and "이미지뿐" in o and
 rc, o = run({"text": intro, "dehydratedState": "x"}); assert rc == 0 and "판정하지 말고" in o, o
 EOF
 
+# fetch_jd: 글자로 쓴 부등호·속성값 안의 > 가 본문을 지우거나 남기지 않고, 이름만 같은 데이터를 나인하이어·그리팅으로 보지 않는다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd strip_html"; fail=1; }
+import contextlib, io, json, sys, fetch_jd as f
+assert "경력 < 3년" in f.strip_html("<p>필수: 경력 < 3년</p><p>우대</p>") and f.strip_html('<IMG alt="a > b"><!-- x > y -->') == ""
+duty = "담당업무: 비품 관리 " * 30
+def run(props):
+    f.http = lambda u, **k: '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": props}}) + "</script>"
+    sys.argv, b = ["fetch_jd.py", " https://a.example/jobs/1"], io.StringIO()
+    with contextlib.redirect_stdout(b): f.main()
+    return b.getvalue()
+for props in ({"recruitment": {"section": "x"}, "jobPosting": {"description": duty}}, {"dehydratedState": {"queries": [{"queryKey": ["getOpeningByIdPreview"]}]}, "d": duty}):
+    o = run(props); assert "next-data(generic)" in o and "비품 관리" in o, o
+EOF
+
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad_$$.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.
