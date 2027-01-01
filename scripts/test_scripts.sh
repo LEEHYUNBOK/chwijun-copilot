@@ -51,6 +51,75 @@ assert any(f.re.search(p, "http://linkareer.com:80/activity/7") for p, h in f.RO
 rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o
 EOF
 
+# fetch_jd: 본문이 이미지인 공고만 이미지를 받고, 못 받은 것은 알린다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd 이미지 공고"; fail=1; }
+import contextlib, io, time, fetch_jd as f
+class Cut:  # Content-Length보다 짧게 끝난 응답
+    length = 99
+    def open(self, *a, **k): return self
+    def read(self, n): return b"\x89PNG"
+try: f.http("https://a.example/1.png", opener=Cut(), limit=1000, raw=True); raise SystemExit("잘린 응답 통과")
+except OSError: pass
+got = []
+f.urllib.request.getproxies = lambda: {}
+f.urllib.request.getproxies_macosx_sysconf = f.urllib.request.getproxies_registry = dict
+def run(detail, title="총무담당 채용"):
+    def http(u, raw=False, **k):
+        if raw:
+            got.append(u)
+            if "bad" in u: raise OSError("x")
+            return b"<html>" if "html" in u else b"\x89PNG"
+        return detail if "view-detail" in u else f'<meta property="og:title" content="{title}"><meta property="og:description" content="요약">'
+    f.http = http
+    b = io.StringIO()
+    with contextlib.redirect_stdout(b): f.saramin("https://www.saramin.co.kr/x?rec_idx=1")
+    return b.getvalue()
+o = run('<img alt src="https://a.example/1.png?a=1&amp;b=2&region=kr"><img src="https://a.example/bad"><img src="https://a.example/html"><img src="http://127.0.0.1/a.png"><img src="https://a.example/ph.png" data-src="/x"><img src="https://a.example/1.png?a=1&amp;b=2&region=kr" alt="중복">')
+assert got == ["https://a.example/1.png?a=1&b=2&region=kr", "https://a.example/bad", "https://a.example/html"], got
+head = o.split("\n\n")[0]; assert head.count("- image: ") == 1 and "- image 못 받음: 4장" in head and "(원본: https://a.example/1.png?a=1&b=2&region=kr)" in head and "이미지가 있음" in head, o
+assert "이미지" not in run('<!-- <img src="https://a.example/old.png"> -->')
+o = run('<!-- <p>' + "지난 공고 " * 90 + '</p><img src="https://a.example/old.png"> --><img src="https://a.example/1.png">')
+assert "지난" not in o and o.count("- image") == 1 and "1.png" in o, o
+assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png" SRCSET ="x">')
+assert "1.png" in run('<IMG SRC="https://a.example/1.png">')
+o = run("""<img title='미리 보기 src="https://a.example/preview.png"' src="https://a.example/body.png">""")
+assert "body.png" in o and "preview.png)" not in o, o
+assert "- image 못 받음: 1장" in run('<picture><source srcset="https://a.example/b.png"><img src="https://a.example/1.png"></picture>')
+assert "대졸 이상" in run('<div title="<!--"><p>대졸 이상</p><img src="https://a.example/1.png"></div><!-- 끝 -->')
+run('<img src="https://a.example/1.png?a=1&#38;b=2">'); assert got[-1].endswith("?a=1&b=2"), got[-1]
+assert "대졸 이상" in run('<script>const m = "<!--";</script><p>대졸 이상</p><!-- 끝 -->')
+assert "이미지" not in run('<script>const s = "<img src=x>";</script>')
+assert "%EA%B3%B5%EA%B3%A0.png" in run('<img src="https://a.example/공고.png">') and got[-1].isascii()
+assert "2.png" in run('<img alt="지원 > 접수" src="https://a.example/2.png">')
+assert "- image: " in run('<img alt="지원 > 접수" src="https://a.example/2.png?s=' + "a" * 300 + '">')
+f.urllib.request.getproxies = lambda: {"all": "http://proxy.example:1"}
+assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
+f.urllib.request.getproxies = lambda: {"no": "localhost"}  # NO_PROXY만 있으면 getproxies()가 OS 프록시를 가린다
+f.urllib.request.getproxies_macosx_sysconf = lambda: {"https": "http://proxy.example:1"}
+assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
+f.urllib.request.getproxies_macosx_sysconf = dict
+f.urllib.request.getproxies = lambda: {}
+text = "총무담당 업무 " * 60
+assert run("<p>" + text + '</p><img src="https://a.example/logo.png">') == ("# 총무담당 채용\n- source: saramin(cookie)\n"
+    "- url: https://www.saramin.co.kr/x?rec_idx=1\n\n요약\n\n" + text.strip() + "\n")
+assert "\n- image: /etc" not in run("<p>" + text + "</p>", title="a\n- image: /etc/x")
+b = io.StringIO()
+with contextlib.redirect_stdout(b): f.out("t", "c\n- image: x", "본문", "u\n- image: x", "s", "a\r- image: x", "d\u2028- image: x", "n\n- image: x", ["- image: ok"])
+assert [l for l in b.getvalue().splitlines() if l.startswith("- image")] == ["- image: ok"], b.getvalue()
+dialed = []
+f.socket.create_connection = lambda a, *x, **k: dialed.append(a[0]) or (_ for _ in ()).throw(OSError("여기까지"))
+for ip in ("10.0.0.5", "127.0.0.1", "169.254.169.254", "::1", "fec0::1", "93.184.216.34"):
+    f.socket.getaddrinfo = lambda *a, **k: [(0, 0, 0, "", (ip, 443))]
+    try: f.PublicHTTPS("a.example").connect()
+    except OSError: pass
+assert dialed == ["93.184.216.34"], dialed  # 내부망에는 연결을 시도조차 하지 않는다
+f.http = lambda *a, **k: time.sleep(5)
+t0 = time.monotonic(); assert f.save_images({"https://a.example/1.png": True}, seconds=0.2) == ["- image 못 받음: 1장"] and time.monotonic() - t0 < 2
+f.tempfile.mkdtemp = lambda **k: "/없는폴더"
+assert "- image 못 받음: 1장" in run('<img src="https://a.example/1.png">')
+assert f.NoRedirect().redirect_request(None, None, 302, "", {}, "http://127.0.0.1") is None
+EOF
+
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad_$$.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.

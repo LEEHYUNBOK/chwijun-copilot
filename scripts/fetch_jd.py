@@ -8,20 +8,27 @@
 Greenhouse · Ashby · greetinghr · 그 외 Next.js(__NEXT_DATA__) · 일반 HTML
 """
 import html
+import ipaddress
 import json
+import os
 import re
+import socket
 import sys
+import tempfile
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPSConnection
 from datetime import datetime, timedelta, timezone
 from http.cookiejar import CookieJar
+from html.parser import HTMLParser
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 
 
-def http(url, data=None, headers=None, opener=None, timeout=20):
+def http(url, data=None, headers=None, opener=None, timeout=20, limit=None, raw=False):
     h = {"User-Agent": UA, "Accept-Language": "ko,en"}
     h.update(headers or {})
     if data is not None and not isinstance(data, bytes):
@@ -29,7 +36,11 @@ def http(url, data=None, headers=None, opener=None, timeout=20):
         h.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=h)
     op = opener or urllib.request.build_opener()
-    return op.open(req, timeout=timeout).read().decode("utf-8", "replace")
+    r = op.open(req, timeout=timeout)
+    body = r.read(limit)
+    if limit and len(body) < limit and r.length:  # read(limit)는 중간에 끊겨도 받은 만큼만 조용히 돌려준다
+        raise OSError("전송이 중간에 끊김")
+    return body if raw else body.decode("utf-8", "replace")
 
 
 def get_json(url, **kw):
@@ -67,7 +78,7 @@ def long_strings(obj, minlen=200, acc=None):
     return acc
 
 
-def out(title, company, body, url, source, status="", deadline="", note=""):
+def out(title, company, body, url, source, status="", deadline="", note="", images=()):
     lines = [f"# {title or '(제목 미상)'}" + (f" — {company}" if company else "")]
     lines.append(f"- source: {source}")
     lines.append(f"- url: {url}")
@@ -77,6 +88,8 @@ def out(title, company, body, url, source, status="", deadline="", note=""):
         lines.append(f"- deadline: {deadline}")
     if note:
         lines.append(f"- note: {note}")
+    # 공고 값에 줄바꿈을 넣어 머리말에 가짜 `- image:` 줄을 끼우지 못하게 한다
+    lines = [" ".join(x.splitlines()) for x in lines] + list(images)
     print("\n".join(lines) + "\n\n" + (body or "(본문 없음)"))
 
 
@@ -109,6 +122,90 @@ def wanted(url):
         "wanted-api", status, j.get("due_time") or "상시")
 
 
+class Shown(HTMLParser):
+    """화면에 보이는 글자와 이미지. 주석·스크립트 속 내용은 표준 파서가 걸러 준다. imgs 값이 False면 받을 수 없는 모양이다."""
+    # ponytail: 실제 이미지 공고 9건이 모두 src="https://…" 모양. 지연 로딩 같은 다른 모양은 못 받은 것으로 센다
+    def __init__(self, page):
+        super().__init__()
+        self.imgs, self.parts, self.skip = {}, [], False
+        # 3.9는 주소 속 &region을 ®ion으로 바꾸므로 &를 감싸 넣고 글자는 나중에 푼다
+        self.feed(re.sub(r"&(?!#)", "&amp;", page.replace("&amp;", "&")))
+        self.close()
+        self.text = html.unescape("\n".join(self.parts))
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        src = a.get("src") or ""
+        self.skip = tag in ("script", "style")
+        if tag in ("img", "source"):  # <picture>의 source는 못 받은 것으로 센다
+            plain = src.startswith("https://") and not {"data-src", "srcset"} & set(a)
+            self.imgs[src if plain else self.get_starttag_text()] = plain
+
+    def handle_endtag(self, tag):
+        self.skip = False
+
+    def handle_data(self, data):
+        if data.strip() and not self.skip:
+            self.parts.append(data.strip())
+
+
+def public_connect(address, *a, **k):
+    """공고에 적힌 주소는 믿을 수 없다 — 이름을 한 번만 조회해 공인 IP인지 보고, 바로 그 IP로 연결한다."""
+    ip = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)[0][4][0]
+    addr = ipaddress.ip_address(ip)
+    if not addr.is_global or addr.is_multicast or getattr(addr, "is_site_local", False):
+        raise OSError(f"내부망 주소: {ip}")
+    return socket.create_connection((ip, address[1]), *a, **k)
+
+
+class PublicHTTPS(HTTPSConnection):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self._create_connection = public_connect  # 인증서는 원래 이름으로 확인된다
+
+
+class PublicHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(PublicHTTPS, req)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None
+
+
+def save_images(imgs, limit=30, max_bytes=15_000_000, seconds=60):
+    """본문 이미지를 임시 폴더에 받아 머리말에 넣을 줄로 돌려준다. 못 받은 것이 있으면 마지막 줄에 알린다."""
+    op, lines = urllib.request.build_opener(urllib.request.ProxyHandler({}), PublicHTTPSHandler(), NoRedirect()), []
+
+    def work():
+        # getproxies()는 NO_PROXY 하나만 있어도 OS 설정을 보지 않으므로 맥·윈도우 설정을 따로 합친다
+        system = [getattr(urllib.request, n, dict)() for n in ("getproxies_macosx_sysconf", "getproxies_registry")]
+        if {"https", "all"} & set().union(urllib.request.getproxies(), *system):
+            return  # 프록시를 써야 하는 망에서는 직접 연결하지 않는다 — 못 받음으로 알린다
+        for src in [s for s, plain in imgs.items() if plain][:limit]:
+            try:
+                src = urllib.parse.quote(src, safe=":/?&=%#+,;@~")  # 한글 파일명
+                data = http(src, opener=op, timeout=10, limit=max_bytes, raw=True)
+                ext = next(e for m, e in ((b"\x89PNG", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF8", "gif"), (b"RIFF", "webp"))
+                           if data.startswith(m) and len(data) < max_bytes)
+                # 치우는 일은 OS의 임시 폴더 정리에 맡긴다
+                path = os.path.join(tempfile.mkdtemp(prefix="chwijun_jd_img_"), f"{len(lines) + 1}.{ext}")
+                with open(path, "wb") as f:
+                    f.write(data)
+                lines.append(f"- image: {path} (원본: {src})")
+            except Exception:  # 이미지 하나 때문에 공고 전체를 잃지 않는다. 아래에서 못 받음으로 센다
+                continue
+
+    th = threading.Thread(target=work, daemon=True)
+    th.start()
+    th.join(seconds)  # 느린 서버가 스캔 전체를 붙잡지 못하게. 그때까지 받은 것만 쓴다
+    lines = list(lines)
+    if len(imgs) > len(lines):
+        lines.append(f"- image 못 받음: {len(imgs) - len(lines)}장")
+    return lines
+
+
 def saramin(url):
     rec = q(url, "rec_idx") or re.search(r"rec_idx=(\d+)", url).group(1)
     view = f"https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx={rec}"
@@ -122,14 +219,22 @@ def saramin(url):
     # 사람인은 블라인드 채용이 아닌 공고에도 이 안내를 숨긴 채 남겨 둔다. 본문에 섞이면 학력 요건 판정이 틀어진다.
     # ponytail: 판정을 바꾸는 이 줄만 뺀다. 다른 숨은 서식은 빈 제목 정도라 둔다
     detail = re.sub(r'<tr id="blindCaution" style="display: ?none;?">\s*<td>[^<]*</td>\s*</tr>', "", detail)
-    body = strip_html(detail)
+    body, shown = strip_html(detail), Shown(detail)
+    # ponytail: 150자 기준은 실제 공고 88건에서 잡음(이미지 공고 101자 이하, 글자 공고 267자 이상)
+    image_only = shown.imgs and len(re.sub(r"[\W_]+", "", shown.text)) < 150
+    if image_only:
+        body = shown.text  # 이미지 공고는 주석에 지난 공고가 통째로 남아 있기도 해 보이는 글자만 쓴다
     # 회사명이 본문에 안 나오는 공고가 흔해 기계 판정은 오탐한다.
     # ponytail: 쿠키 플로우가 오배송(타 공고 서빙)의 근본 원인을 막고, 의미 대조는 호출자 몫.
     tokens = [t for t in re.findall(r"[가-힣A-Za-z0-9]{3,}", og["title"]) if t != "사람인"][:5]
     note = ("" if any(t in body for t in tokens)
             else "본문에 og:title 토큰 없음 — og:title 직무와 본문이 같은 공고인지 대조할 것")
+    images = ()
+    if image_only:
+        images = save_images(shown.imgs)
+        note = " / ".join(filter(None, [note, "본문 글자가 적고 이미지가 있음 — 아래 이미지를 열어 읽을 것"]))
     out(og["title"], "", (og.get("description", "") + "\n\n" + body).strip(), url,
-        "saramin(cookie)", note=note)
+        "saramin(cookie)", note=note, images=images)
 
 
 def jasoseol(url):
