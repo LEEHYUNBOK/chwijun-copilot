@@ -219,7 +219,7 @@ def opening(nd):
     """그리팅 페이지 데이터의 공고. 없으면 None"""
     try:
         return next(q["state"]["data"]["data"]["openingsInfo"] for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]
-                    if re.search(r"\bgetOpeningById\b", str(q.get("queryKey"))))
+                    if q and "'getOpeningById'" in str(q.get("queryKey")))
     except (KeyError, TypeError, StopIteration):
         return None
 
