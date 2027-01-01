@@ -40,6 +40,8 @@ rc, o = run('<p>공고 참고</p><img src="x">', status="CLOSED", recruitCloseAt
 for only in ('<p><img src="x"></p>', '<ul><li><img src="x"></li></ul>', '<p>&#8203;<img src="x"></p>'):
     rc, o = run(only); assert rc == 1 and "https://a.example/7" in o and "남의" not in o, o
 assert not any(f.re.search(p, "https://a.example/?ref=https://linkareer.com/activity/7") for p, h in f.ROUTES if h is f.linkareer)
+rc, o = run('<img src="x">', applyDetail=None, homepageURL="https://a.example"); assert rc == 1 and "원문·지원: 없음" in o and "홈페이지: https://a.example" in o, o
+assert any(f.re.search(p, "https://linkareer.com:443/activity/7") for p, h in f.ROUTES if h is f.linkareer)
 rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o
 EOF
 

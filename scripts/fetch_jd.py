@@ -216,9 +216,10 @@ def linkareer(url):
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
     text = strip_html(raw)
-    origin = act.get("applyDetail") or act.get("homepageURL") or "없음"
+    origin = act.get("applyDetail") or "없음"
+    home = act.get("homepageURL") or "없음"
     if not re.search(r"\w", text):  # 목록 기호나 보이지 않는 문자만 남은 것도 빈 글이다
-        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문: {origin}")
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문·지원: {origin} / 회사 홈페이지: {home}")
     status = act.get("status") or ""
     if status != "OPEN":
         status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
@@ -226,7 +227,7 @@ def linkareer(url):
     places = [state.get(a.get("__ref")) or {} for a in act.get("addresses") or []]
     place = " / ".join(f"{p.get('address') or ''} {p.get('detailAddress') or ''}".strip() for p in places if p.get("address"))
     place = place or ", ".join(r.get("name") or "" for r in act.get("regions") or [])
-    out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}", url, "linkareer", status,
+    out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
         datetime.fromtimestamp(close / 1000, timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") if close else "",
         "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, 그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
         if "<img" in raw.lower() else "")
@@ -261,7 +262,7 @@ ROUTES = [
     (r"greenhouse\.io/[^/]+/jobs/\d+|[?&]gh_jid=", greenhouse),
     (r"jobs\.ashbyhq\.com/", ashby),
     (r"career\.greetinghr\.com/", greeting),
-    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)/activity/\d+", linkareer),
+    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)(?::443)?/activity/\d+", linkareer),
 ]
 
 
