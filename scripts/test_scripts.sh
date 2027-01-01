@@ -43,6 +43,8 @@ assert not any(f.re.search(p, "https://a.example/?ref=https://linkareer.com/acti
 rc, o = run('<p><IMG src="x" alt="지원 > 자세히"></p>', status="CLOSED"); assert rc == 1 and "가상상사, 근무지 가상시 1길 본사, 마감 2027-01-20 16:00" in o and "모집 중이 아닐" in o, o
 assert next(h for p, h in f.ROUTES if f.re.search(p, "https://linkareer.com/activity/7?gh_jid=42")) is f.linkareer
 rc, o = run('<p><a href="https://a.example/7" title="지원 > 자세히"><img src="x"></a></p>'); assert rc == 1, o
+rc, o = run('<!-- 상세 > 안내 --><img src="x">'); assert rc == 1, o
+rc, o = run('<p><code>A="</code></p><p>필수 자격: SQL</p><p><code>"</code></p>'); assert rc == 0 and "필수 자격: SQL" in o, o
 rc, o = run('<img src="x">', applyDetail=None, homepageURL="https://a.example"); assert rc == 1 and "원문·지원: 없음" in o and "홈페이지: https://a.example" in o, o
 assert any(f.re.search(p, "http://linkareer.com:80/activity/7") for p, h in f.ROUTES if h is f.linkareer)
 rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o

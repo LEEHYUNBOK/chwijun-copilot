@@ -215,8 +215,9 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    # 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 먼저 바꾼다
-    text = strip_html(re.sub(r"""=\s*("[^"]*"|'[^']*')""", lambda m: m[0].replace(">", "&gt;"), raw))
+    # 주석을 빼고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
+    body = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
+    text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
     origin = act.get("applyDetail") or "없음"
     home = act.get("homepageURL") or "없음"
     status = act.get("status") or ""
@@ -271,7 +272,7 @@ ROUTES = [
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    url = sys.argv[1]
+    url = sys.argv[1].strip()
     fn = next((f for pat, f in ROUTES if re.search(pat, url)), generic)
     try:
         fn(url)
