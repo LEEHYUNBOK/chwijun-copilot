@@ -14,6 +14,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from html.parser import HTMLParser
 from datetime import datetime, timedelta, timezone
 from http.cookiejar import CookieJar
 
@@ -37,13 +38,32 @@ def get_json(url, **kw):
     return json.loads(http(url, **kw))
 
 
+class Page(HTMLParser):
+    """화면에 보이는 글자와 이미지 수. 주석·속성값·글자로 쓴 < 를 태그와 헷갈리지 않는다."""
+    def __init__(self, s):
+        super().__init__()
+        self.text, self.imgs, self.skip = [], 0, []
+        self.feed(s)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script", "noscript", "template"):
+            self.skip.append(tag)
+        self.imgs += tag == "img" and not self.skip
+        self.text.append({"br": "\n", "li": "- "}.get(tag, " "))
+
+    def handle_endtag(self, tag):
+        if self.skip and tag == self.skip[-1]:
+            self.skip.pop()
+        self.text.append("\n" if re.fullmatch(r"br|p|li|div|h[1-6]|tr", tag) else " ")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.text.append(data)
+
+
 def strip_html(s):
-    s = re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", s, flags=re.S | re.I)
-    s = re.sub(r"<(br|/p|/li|/div|/h[1-6]|/tr)[^>]*>", "\n", s, flags=re.I)
-    s = re.sub(r"<li[^>]*>", "- ", s, flags=re.I)
-    s = re.sub(r"<[^>]+>", " ", s)
-    s = html.unescape(s)
-    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r"[ \t]+", " ", "".join(Page(s).text))
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
 
 
@@ -89,6 +109,10 @@ def fail(url, why):
 def q(url, key):
     return urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get(key, [None])[0]
 
+
+IMG_NOTE = ("상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, "
+            "그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것")
+UNSURE = "메뉴나 회사 소개만 있을 수 있음 — 이 공고의 담당업무나 자격요건이 없으면 판정하지 말고 붙여넣기를 요청할 것"
 
 # ---------- ATS별 핸들러 ----------
 
@@ -191,19 +215,27 @@ def ashby(url):
         url, "ashby-api", note=job.get("location", ""))
 
 
-def greeting(url):
-    nd = next_data(http(url))
+def opening(nd):
+    """그리팅 페이지 데이터의 공고. 없으면 None"""
+    try:
+        return next(q["state"]["data"]["data"]["openingsInfo"] for q in nd["props"]["pageProps"]["dehydratedState"]["queries"]
+                    if q and "'getOpeningById'" in str(q.get("queryKey")))
+    except (KeyError, TypeError, StopIteration):
+        return None
+
+
+def greeting(url, nd=None):
+    nd = nd or next_data(http(url))
     if not nd:
         fail(url, "__NEXT_DATA__ 없음")
-    for qr in nd["props"]["pageProps"]["dehydratedState"]["queries"]:
-        if "getOpeningById" in str(qr.get("queryKey", "")):
-            o = qr["state"]["data"]["data"]["openingsInfo"]
-            c = o.get("careerInfo") or {}
-            out(o.get("title"), "", strip_html(o.get("detail", "")), url, "greetinghr",
-                deadline=str(o.get("dueDate") or ""),
-                note=f"요구 연차 {c.get('from')}~{c.get('to')}")
-            return
-    fail(url, "getOpeningById 쿼리 없음")
+    o = opening(nd)
+    if not o:
+        fail(url, "getOpeningById 쿼리 없음")
+    c = o.get("careerInfo") or {}
+    text, years = strip_html(o.get("detail") or ""), f"요구 연차 {c.get('from')}~{c.get('to')}"
+    if not re.search(r"\w", text):
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — {o.get('title')}, 마감 {o.get('dueDate') or '적혀 있지 않음'}, {years}")
+    out(o.get("title"), "", text, url, "greetinghr", deadline=str(o.get("dueDate") or ""), note=years)
 
 
 def linkareer(url):
@@ -215,9 +247,7 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
-    body = re.sub(r"<(?![a-zA-Z/])", "&lt;", re.sub(r"<!--.*?-->", "", raw, flags=re.S))
-    text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
+    text = strip_html(raw)
     origin = act.get("applyDetail") or "없음"
     home = act.get("homepageURL") or "없음"
     status = act.get("status") or ""
@@ -232,8 +262,33 @@ def linkareer(url):
         fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문·지원: {origin} / 회사 홈페이지: {home} / {act.get('title')} — {act.get('organizationName')}, 근무지 {place or '적혀 있지 않음'}, 마감 {deadline or '적혀 있지 않음'}, 상태 {status}")
     out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
         deadline,
-        "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, 그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
-        if "<img" in body.lower() else "")
+        IMG_NOTE if Page(raw).imgs else "")
+
+
+def ninehire(url, props):
+    rec, post = props["recruitment"], props["jobPosting"]
+    raws = [post.get(k) or "" for k in ("content", "content_english")]
+    raw = next((x for x in raws if re.search(r"\w", strip_html(x))), raws[0])
+    text = strip_html(raw)
+    status = rec.get("status") or ""
+    if status != "in_progress" or post.get("isActive") is False:
+        status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
+    end = rec.get("endAt")  # UTC로 온다
+    if end:
+        end = datetime.strptime(end[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=9)
+    career = rec.get("career") or {}
+    years = career.get("range") or {}
+    need = {"irrelevant": "경력 무관", "experienced": "경력"}.get(career.get("type"), career.get("type") or "적혀 있지 않음")
+    if years.get("over"):
+        need += f" {years['over']}년 이상"
+    if years.get("below"):
+        need += f" {years['below']}년 이하"
+    place = " / ".join(p.get("addressName") or p.get("placeName") or "" for p in rec.get("jobLocations") or [])
+    end = end.strftime("%Y-%m-%d %H:%M") if end else "채용 시 마감" if rec.get("deadlineType") == "until_filled" else ""
+    if not re.search(r"\w", text):
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — {rec.get('externalTitle')} — {rec.get('companyName')}, 근무지 {place or '적혀 있지 않음'}, 요구 경력 {need}, 마감 {end or '적혀 있지 않음'}, 상태 {status}")
+    out(rec.get("externalTitle"), rec.get("companyName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n요구 경력: {need}", url, "ninehire", status, end,
+        "상세요강에 이미지도 있어 빠진 내용이 있을 수 있음. " + UNSURE if Page(raw).imgs else "")
 
 
 def page_title(page):
@@ -246,15 +301,22 @@ def generic(url):
     page = http(url)
     nd = next_data(page)
     if nd:
+        # 채용 시스템을 회사 도메인으로 쓰는 곳은 주소로 알 수 없어 데이터 모양으로 알아본다
+        props = (nd.get("props") or {}).get("pageProps") or {}
+        if opening(nd):
+            return greeting(url, nd)
+        rec, post = (props.get("recruitment"), props.get("jobPosting")) if isinstance(props, dict) else (None, None)
+        if isinstance(rec, dict) and isinstance(post, dict) and "externalTitle" in rec and ("content" in post or "content_english" in post):
+            return ninehire(url, props)
         chunks = long_strings(nd)
         if chunks:
             out(page_title(page), "", "\n\n---\n\n".join(strip_html(c) for c in chunks[:8]),
-                url, "next-data(generic)", note="구조 미상 — 긴 텍스트 필드만 추출")
+                url, "next-data(generic)", note="구조 미상 — 긴 텍스트 필드만 추출. " + UNSURE)
             return
     body = strip_html(page)
     if len(body) < 300:
         fail(url, f"본문이 비어 있음({len(body)}자) — JS 렌더링 페이지로 추정")
-    out(page_title(page), "", body, url, "html(generic)")
+    out(page_title(page), "", body, url, "html(generic)", note=UNSURE)
 
 
 ROUTES = [

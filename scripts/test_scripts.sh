@@ -51,6 +51,48 @@ assert any(f.re.search(p, "http://linkareer.com:80/activity/7") for p, h in f.RO
 rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o
 EOF
 
+# fetch_jd: 회사 도메인을 쓰는 채용 시스템 — 회사 소개나 개인정보 안내가 아니라 공고 글을 읽는다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd 회사 도메인"; fail=1; }
+import contextlib, io, json, sys, fetch_jd as f
+def run(props):
+    f.http = lambda u, **k: '<title>가상상사</title><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": props}}) + "</script>"
+    sys.argv, b = ["fetch_jd.py", "https://recruit.example.com/x/7"], io.StringIO()
+    with contextlib.redirect_stdout(b):
+        try: f.main()
+        except SystemExit as e: return e.code, b.getvalue()
+    return 0, b.getvalue()
+intro = "회사 소개 " * 60
+rc, o = run({"dehydratedState": {"queries": [{"queryKey": ["career", "getOpeningById"], "state": {"data": {"data": {"terms": intro, "openingsInfo": {"title": "총무", "detail": "<p>비품 관리</p>"}}}}}]}})
+assert rc == 0 and "source: greetinghr" in o and "비품 관리" in o and "회사 소개" not in o, o
+def nine(content, **rec):
+    return run({"homepage": {"text": intro}, "jobPosting": {"content": content, "isActive": True},
+                "recruitment": {"externalTitle": "총무", "companyName": "가상상사", "status": "in_progress", "endAt": "2027-01-10T14:59:59.000Z", "jobLocations": [{"addressName": "가상시 1길"}], **rec}})
+rc, o = nine("<p>비품 관리</p>")
+assert rc == 0 and "총무 — 가상상사" in o and "비품 관리" in o and "deadline: 2027-01-10 23:59" in o and "근무지: 가상시 1길" in o and "회사 소개" not in o and "note" not in o and "모집 중이 아닐" not in o, o
+rc, o = nine('<p>비품</p><img src="x">', status="closed", endAt=None, deadlineType="until_filled", career={"type": "experienced", "range": {"over": 7, "below": 0}}); assert rc == 0 and "모집 중이 아닐" in o and "이미지도 있어" in o and "판정하지 말고" in o and "deadline: 채용 시 마감" in o and "요구 경력: 경력 7년 이상\n" in o, o
+rc, o = nine('<p><img src="x"></p>'); assert rc == 1 and "이미지뿐" in o and "회사 소개" not in o, o
+rc, o = run({"text": intro, "dehydratedState": "x"}); assert rc == 0 and "판정하지 말고" in o, o
+EOF
+
+# fetch_jd: 글자로 쓴 부등호·속성값 안의 > 가 본문을 지우거나 남기지 않고, 이름만 같은 데이터를 나인하이어·그리팅으로 보지 않는다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd strip_html"; fail=1; }
+import contextlib, io, json, sys, fetch_jd as f
+assert "경력 < 3년" in f.strip_html("<p>필수: 경력 < 3년</p><p>우대</p>") and f.strip_html('<IMG alt="a > b"><!-- x > y --><noscript>켜세요</noscript><template><template></template>소개</template>') == ""
+assert "SQL" in f.strip_html('<!-- <script src="o"> --><p title="<!--">필수: SQL</p><script>a<b</script><p title="-->">끝</p>')
+duty = "담당업무: 비품 관리 " * 30
+def run(props):
+    f.http = lambda u, **k: '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": props}}) + "</script>"
+    sys.argv, b = ["fetch_jd.py", " https://a.example/jobs/1"], io.StringIO()
+    last.__defaults__ = (b,)
+    with contextlib.redirect_stdout(b): f.main()
+    return b.getvalue()
+def last(b=None): return b.getvalue()
+for props in ({"recruitment": {"section": "x"}, "jobPosting": {"description": duty}}, {"dehydratedState": {"queries": [{"queryKey": ["getOpeningById", 7], "state": {"data": {"d": "x"}}}]}, "d": duty}):
+    o = run(props); assert "next-data(generic)" in o and "비품 관리" in o, o
+try: run({"recruitment": {"externalTitle": "총무", "companyName": "가상상사", "status": "in_progress", "endAt": "2027-01-10T14:59:59.000Z", "jobLocations": [{"addressName": "서울"}]}, "jobPosting": {"content": '<img src="jd.png">'}}); assert False
+except SystemExit as e: assert e.code == 1 and "가상상사, 근무지 서울" in last() and "마감 2027-01-10 23:59" in last(), last()
+EOF
+
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad_$$.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.
