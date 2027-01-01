@@ -9,8 +9,8 @@ CLI 없이 챗봇에서 쓰는 판이다. 판정·서류 규칙은 그대로 들
 | 대상 | 쓸 파일 | 올리는 곳 |
 |---|---|---|
 | Claude.ai | `chwijun-copilot-lite.zip` | 설정 → Capabilities → Skills → 업로드 (유료 플랜) |
-| ChatGPT | `chatgpt-instructions.md` + `knowledge/` 7개 | GPTs → Create (Plus 플랜) |
-| Gemini | `gemini-instructions.md` + `knowledge/` 7개 | Gem 만들기 |
+| ChatGPT | `chatgpt-instructions.md` + `knowledge/` 8개 | GPTs → Create (Plus 플랜) |
+| Gemini | `gemini-instructions.md` + `knowledge/` 8개 | Gem 만들기 |
 
 공통 사용법: 설치 후 첫 대화에서 "온보딩"이라고 하면 직군 인터뷰로 프로필을 만들어 준다 — 그 프로필.md를 지식/프로젝트에 넣어두면 끝.
 

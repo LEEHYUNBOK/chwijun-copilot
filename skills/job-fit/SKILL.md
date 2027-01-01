@@ -35,7 +35,7 @@ python3 "<스킬 베이스 디렉터리>/../../scripts/fetch_jd.py" <URL>
 
 원티드(유령공고 status 체크 포함) · 사람인(쿠키 절차 포함) · 자소설닷컴 · LG Careers · Greenhouse · Ashby · greetinghr · 잡코리아 · 인크루트 · 캐치 · 일반 Next.js/HTML을 처리한다. 출력 헤더의 `status`/`note` 경고를 그대로 따른다(예: 원티드 close = 등록 금지, 사람인 "og:title 토큰 없음" = 본문과 og:title이 같은 공고인지 대조, "상세요강을 글자로 읽지 못함" = 판정에 "잠정"을 붙이고 상세요강 붙여넣기 요청).
 
-`retrieved=false`로 exit 1이면: WebFetch를 한 번 시도해 보고, 그래도 비면 사용자에게 본문 붙여넣기를 요청한다. 창작 금지.
+`retrieved=false`로 exit 1이면: `reason`에 회사 원문 주소가 있으면 그 주소로 `fetch_jd.py`를 다시 돌린다(트래커 링크는 받은 주소 그대로). 읽은 글이 그 공고가 아니라 회사 소개나 지원 양식이면 실패로 본다. 그래도 실패하거나 원문 주소가 없으면 (있으면 원문 주소로) WebFetch를 한 번 시도해 보고, 그래도 비면 사용자에게 (있으면 원문 주소를 알려 주고) 본문 붙여넣기를 요청한다. 창작 금지.
 
 **greenhouse 연동 자사 도메인 예외.** URL에 `gh_jid=` 파라미터가 있으면(예: `about.daangn.com?gh_jid=…`) fetch_jd가 404를 낸다 — 바로 `curl -s https://boards-api.greenhouse.io/v1/boards/<slug>/jobs/<gh_jid>`로 상세를 받는다. slug는 watchlist에서 찾고, 없으면 사용자에게 묻는다.
 

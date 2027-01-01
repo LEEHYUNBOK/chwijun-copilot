@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.client import HTTPException
+from datetime import datetime, timedelta, timezone
 from http.cookiejar import CookieJar
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -240,6 +241,36 @@ def greeting(url):
     fail(url, "getOpeningById 쿼리 없음")
 
 
+def linkareer(url):
+    # 페이지 데이터에 추천 합격 자소서와 커뮤니티 글이 함께 들어 있다. 이 공고의 글만 읽는다
+    aid = re.search(r"/activity/(\d+)", url).group(1)
+    nd = next_data(http(url)) or {}
+    state = ((nd.get("props") or {}).get("pageProps") or {}).get("__APOLLO_STATE__") or {}
+    act = state.get(f"Activity:{aid}")
+    if not act:
+        fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
+    raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
+    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
+    body = re.sub(r"<(?![a-zA-Z/])", "&lt;", re.sub(r"<!--.*?-->", "", raw, flags=re.S))
+    text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
+    origin = act.get("applyDetail") or "없음"
+    home = act.get("homepageURL") or "없음"
+    status = act.get("status") or ""
+    if status != "OPEN":
+        status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
+    close = act.get("recruitCloseAt")
+    deadline = datetime.fromtimestamp(close / 1000, timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") if close else ""
+    places = [state.get(a.get("__ref")) or {} for a in act.get("addresses") or []]
+    place = " / ".join(f"{p.get('address') or ''} {p.get('detailAddress') or ''}".strip() for p in places if p.get("address"))
+    place = place or ", ".join(r.get("name") or "" for r in act.get("regions") or [])
+    if not re.search(r"\w", text):  # 목록 기호나 보이지 않는 문자만 남은 것도 빈 글이다
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문·지원: {origin} / 회사 홈페이지: {home} / {act.get('title')} — {act.get('organizationName')}, 근무지 {place or '적혀 있지 않음'}, 마감 {deadline or '적혀 있지 않음'}, 상태 {status}")
+    out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
+        deadline,
+        "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 회사 원문을 읽고, 그래도 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
+        if "<img" in body.lower() else "")
+
+
 def page_title(page):
     m = (re.search(r'<meta property="og:title" content="([^"]+)"', page)
          or re.search(r"<title[^>]*>(.*?)</title>", page, re.S))
@@ -292,6 +323,7 @@ def generic(url):
 
 
 ROUTES = [
+    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)(?::\d+)?/activity/\d+", linkareer),
     (r"wanted\.co\.kr/wd/", wanted),
     (r"saramin\.co\.kr/.*rec_idx=", saramin),
     (r"jasoseol\.com/recruit/", jasoseol),
@@ -306,7 +338,7 @@ ROUTES = [
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    url = sys.argv[1]
+    url = sys.argv[1].strip()
     fn = next((f for pat, f in ROUTES if re.search(pat, url)), generic)
     try:
         fn(url)
