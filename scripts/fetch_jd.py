@@ -221,20 +221,24 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    text = strip_html(raw)
-    origin = act.get("applyDetail") or act.get("homepageURL") or "없음"
-    if not re.search(r"\w", text):  # 목록 기호나 보이지 않는 문자만 남은 것도 빈 글이다
-        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문: {origin}")
+    # 주석을 빼고, 글자로 쓴 < 는 남기고, 태그 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 바꾼다
+    body = re.sub(r"<(?![a-zA-Z/])", "&lt;", re.sub(r"<!--.*?-->", "", raw, flags=re.S))
+    text = strip_html(re.sub(r"""</?[a-zA-Z](?:"[^"]*"|'[^']*'|[^>"'])*>""", lambda m: m[0][:-1].replace(">", "&gt;") + ">", body))
+    origin = act.get("applyDetail") or "없음"
+    home = act.get("homepageURL") or "없음"
     status = act.get("status") or ""
     if status != "OPEN":
         status += " ⚠️ 모집 중이 아닐 수 있음 — 마감 여부 확인"
     close = act.get("recruitCloseAt")
+    deadline = datetime.fromtimestamp(close / 1000, timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") if close else ""
     places = [state.get(a.get("__ref")) or {} for a in act.get("addresses") or []]
     place = " / ".join(f"{p.get('address') or ''} {p.get('detailAddress') or ''}".strip() for p in places if p.get("address"))
     place = place or ", ".join(r.get("name") or "" for r in act.get("regions") or [])
-    out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}", url, "linkareer", status,
-        datetime.fromtimestamp(close / 1000, timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M") if close else "",
-        IMG_NOTE if "<img" in raw.lower() else "")
+    if not re.search(r"\w", text):  # 목록 기호나 보이지 않는 문자만 남은 것도 빈 글이다
+        fail(url, f"상세요강이 이미지뿐이거나 비어 있음 — 회사 원문·지원: {origin} / 회사 홈페이지: {home} / {act.get('title')} — {act.get('organizationName')}, 근무지 {place or '적혀 있지 않음'}, 마감 {deadline or '적혀 있지 않음'}, 상태 {status}")
+    out(act.get("title"), act.get("organizationName"), f"{text}\n\n근무지: {place or '적혀 있지 않음'}\n회사 원문·지원: {origin}\n회사 홈페이지: {home}", url, "linkareer", status,
+        deadline,
+        IMG_NOTE if "<img" in body.lower() else "")
 
 
 def ninehire(url, props):
@@ -291,6 +295,7 @@ def generic(url):
 
 
 ROUTES = [
+    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)(?::\d+)?/activity/\d+", linkareer),
     (r"wanted\.co\.kr/wd/", wanted),
     (r"saramin\.co\.kr/.*rec_idx=", saramin),
     (r"jasoseol\.com/recruit/", jasoseol),
@@ -298,14 +303,13 @@ ROUTES = [
     (r"greenhouse\.io/[^/]+/jobs/\d+|[?&]gh_jid=", greenhouse),
     (r"jobs\.ashbyhq\.com/", ashby),
     (r"career\.greetinghr\.com/", greeting),
-    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)/activity/\d+", linkareer),
 ]
 
 
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    url = sys.argv[1]
+    url = sys.argv[1].strip()
     fn = next((f for pat, f in ROUTES if re.search(pat, url)), generic)
     try:
         fn(url)
