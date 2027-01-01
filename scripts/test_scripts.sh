@@ -19,6 +19,38 @@ o = run(' style="display:none;"'); assert "블라인드" not in o and "대졸 �
 assert "블라인드" in run("") and "블라인드" in run(' style=""')
 EOF
 
+# fetch_jd: 링커리어 — 이 공고의 글만 읽고, 같이 실린 남의 자소서는 넣지 않는다
+python3 - <<'EOF' || { echo "FAIL: fetch_jd linkareer"; fail=1; }
+import contextlib, io, json, sys, fetch_jd as f
+def run(text, aid="7", **act):
+    st = {"CoverLetter:1": {"content": "남의 자소서 " * 60}, "Activity:8": {"title": "다른 공고"},
+          "Activity:7": {"title": "총무 채용", "organizationName": "가상상사", "status": "OPEN", "recruitCloseAt": 1800428459999,
+                         "applyDetail": "https://a.example/7", "detailText": {"__ref": "ActivityText:1"}, "regions": [{"name": "전라"}], "addresses": [{"__ref": "ActivityAddress:1"}], **act},
+          "ActivityText:1": {"text": text}, "ActivityAddress:1": {"address": "가상시 1길", "detailAddress": "본사"}}
+    f.http = lambda u, **k: '<script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"pageProps": {"__APOLLO_STATE__": st}}}) + "</script>"
+    sys.argv, b = ["fetch_jd.py", f"https://linkareer.com/activity/{aid}"], io.StringIO()
+    with contextlib.redirect_stdout(b):
+        try: f.main()
+        except SystemExit as e: return e.code, b.getvalue()
+    return 0, b.getvalue()
+rc, o = run("<p>비품 관리</p>")
+assert rc == 0 and "총무 채용 — 가상상사" in o and "비품 관리" in o and "근무지: 가상시 1길 본사" in o and "https://a.example/7" in o and "deadline: 2027-01-20 16:00" in o, o
+assert "남의 자소서" not in o and "note" not in o and "모집 중이 아닐" not in o, o
+rc, o = run('<p>공고 참고</p><img src="x">', status="CLOSED", recruitCloseAt=None, addresses=None); assert rc == 0 and "근무지: 전라" in o and "이미지도 있음" in o and "모집 중이 아닐" in o and "deadline" not in o, o
+for only in ('<p><img src="x"></p>', '<ul><li><img src="x"></li></ul>', '<p>&#8203;<img src="x"></p>'):
+    rc, o = run(only); assert rc == 1 and "https://a.example/7" in o and "남의" not in o, o
+assert not any(f.re.search(p, "https://a.example/?ref=https://linkareer.com/activity/7") for p, h in f.ROUTES if h is f.linkareer)
+rc, o = run('<p><IMG src="x" alt="지원 > 자세히"></p>', status="CLOSED"); assert rc == 1 and "가상상사, 근무지 가상시 1길 본사, 마감 2027-01-20 16:00" in o and "모집 중이 아닐" in o, o
+assert next(h for p, h in f.ROUTES if f.re.search(p, "https://linkareer.com/activity/7?gh_jid=42")) is f.linkareer
+rc, o = run('<p><a href="https://a.example/7" title="지원 > 자세히"><img src="x"></a></p>'); assert rc == 1, o
+rc, o = run('<!-- 상세 > 안내 --><img src="x">'); assert rc == 1, o
+rc, o = run('<p><code>A="</code></p><p>필수 자격: SQL</p><p><code>"</code></p>'); assert rc == 0 and "필수 자격: SQL" in o, o
+rc, o = run('<p>필수: 경력 < 3년</p><p>우대: SQL</p><!-- <img src="old"> -->'); assert rc == 0 and "필수: 경력 < 3년" in o and "이미지도 있음" not in o, o
+rc, o = run('<img src="x">', applyDetail=None, homepageURL="https://a.example"); assert rc == 1 and "원문·지원: 없음" in o and "홈페이지: https://a.example" in o, o
+assert any(f.re.search(p, "http://linkareer.com:80/activity/7") for p, h in f.ROUTES if h is f.linkareer)
+rc, o = run("<p>비품</p>", aid="9"); assert rc == 1 and "공고 데이터 없음" in o, o
+EOF
+
 # check_voice: 위반 픽스처 → exit 1, 검출 3종
 cat > /tmp/cv_bad.md <<'EOF'
 또한, 데이터를 정제하고, 모델을 검증했다. 많은 것을 배웠다.
