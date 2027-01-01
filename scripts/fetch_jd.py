@@ -215,7 +215,8 @@ def linkareer(url):
     if not act:
         fail(url, "공고 데이터 없음 — 삭제됐거나 주소가 다름")
     raw = (state.get((act.get("detailText") or {}).get("__ref")) or {}).get("text") or ""
-    text = strip_html(re.sub(r"""(?i)<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>""", '', raw))  # alt 안의 > 가 글자로 남지 않게
+    # 속성값 안의 > 에서 태그가 끝난 것으로 읽지 않게 먼저 바꾼다
+    text = strip_html(re.sub(r"""=\s*("[^"]*"|'[^']*')""", lambda m: m[0].replace(">", "&gt;"), raw))
     origin = act.get("applyDetail") or "없음"
     home = act.get("homepageURL") or "없음"
     status = act.get("status") or ""
@@ -256,7 +257,7 @@ def generic(url):
 
 
 ROUTES = [
-    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)(?::443)?/activity/\d+", linkareer),
+    (r"(?i:^https?://([\w-]+\.)*linkareer\.com)(?::\d+)?/activity/\d+", linkareer),
     (r"wanted\.co\.kr/wd/", wanted),
     (r"saramin\.co\.kr/.*rec_idx=", saramin),
     (r"jasoseol\.com/recruit/", jasoseol),
