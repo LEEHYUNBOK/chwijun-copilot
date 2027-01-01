@@ -72,7 +72,7 @@ claude plugin update chwijun-copilot@chwijun-copilot
 
 부적합 판정에도 "그래도 넣고 싶다"고 하면 막지 않는다. 대신 지원하면 어떻게 되는지(예상 결과, 잃는 것, 얻는 것)를 설명하고, 과장 없이 내는 조건으로 서류를 같이 쓴다.
 
-지원되는 공고 소스는 8종이다: 원티드 · 사람인 · 자소설닷컴 · LG Careers · Greenhouse · Ashby · greetinghr · 일반 HTML. URL이 404거나 본문을 못 가져오면 **짐작으로 판정하지 않고** 본문을 붙여넣어 달라고 한다.
+지원되는 공고 소스는 11종이다: 원티드 · 사람인 · 자소설닷컴 · LG Careers · Greenhouse · Ashby · greetinghr · 잡코리아 · 인크루트 · 캐치 · 일반 HTML. URL이 404거나 본문을 못 가져오면 **짐작으로 판정하지 않고** 본문을 붙여넣어 달라고 한다.
 
 ## 5. 관심 회사 일괄 스캔 (job-scan)
 

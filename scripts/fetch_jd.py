@@ -5,7 +5,7 @@
 출력: 마크다운(메타 헤더 + 본문). 못 가져오면 retrieved=false와 이유를 출력하고 exit 1.
 
 지원 ATS: 원티드 · 사람인(쿠키 절차 포함) · 자소설닷컴 · LG Careers ·
-Greenhouse · Ashby · greetinghr · 그 외 Next.js(__NEXT_DATA__) · 일반 HTML
+Greenhouse · Ashby · greetinghr · 잡코리아 · 인크루트 · 캐치 · 그 외 Next.js(__NEXT_DATA__) · 일반 HTML
 """
 import html
 import json
@@ -14,6 +14,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPException
 from datetime import datetime, timedelta, timezone
 from http.cookiejar import CookieJar
 
@@ -29,7 +30,21 @@ def http(url, data=None, headers=None, opener=None, timeout=20):
         h.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=h)
     op = opener or urllib.request.build_opener()
-    return op.open(req, timeout=timeout).read().decode("utf-8", "replace")
+    r = op.open(req, timeout=timeout)
+    body = r.read()
+    # 인크루트처럼 EUC-KR로 주는 곳이 있다. cp949가 그 상위 집합이고, 한글 CP949 문서는 UTF-8로 풀리지 않는다
+    # 짧은 글은 다른 인코딩으로도 풀려 버리므로, 헤더, 없으면 <meta>에 적힌 인코딩을 먼저 따른다
+    declared = r.headers.get("Content-Type") or ""
+    if "charset" not in declared.lower():
+        head = re.sub(r"<!--.*?-->", "", body[:4096].decode("ascii", "replace"), flags=re.S)
+        declared = " ".join(re.findall(r"<meta[^>]*charset[^>]*>", head, re.I))
+    euckr = re.search(r"euc-kr|cp949|ks_c_5601", declared, re.I)
+    for enc in ("cp949", "utf-8") if euckr else ("utf-8", "cp949"):
+        try:
+            return body.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return body.decode("utf-8", "replace")
 
 
 def get_json(url, **kw):
@@ -45,6 +60,26 @@ def strip_html(s):
     s = html.unescape(s)
     s = re.sub(r"[ \t]+", " ", s)
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
+
+
+def drop_hidden(s):
+    """hidden 속성이나 인라인 display:none으로 화면에 안 보이는 요소를 뺀다(CSS 파일로 숨긴 것은 모른다)."""
+    attr = r"""(?:[^>"']|"[^"]*"|'[^']*')*?"""
+    none = r"(?<![\w-])display\s*:\s*none"
+    hide = rf"""(?:hidden(?=[\s=/>])|style\s*=\s*(?:"[^"]*{none}[^"]*"|'[^']*{none}[^']*'|[^\s"'>]*{none}))"""
+    pos = 0
+    while m := re.compile(rf"<(\w+)\b{attr}\s{hide}{attr}>", re.I).search(s, pos):
+        depth, end = 1, None
+        for t in re.compile(rf"<(/?){m.group(1)}\b{attr}>", re.I).finditer(s, m.end()):
+            depth += -1 if t.group(1) else 1
+            if not depth:
+                end = t.end()
+                break
+        if end:
+            s, pos = s[:m.start()] + " " + s[end:], m.start()
+        else:  # <input hidden>처럼 닫는 태그가 없음
+            pos = m.end()
+    return s
 
 
 def next_data(page_html):
@@ -242,6 +277,36 @@ def page_title(page):
     return html.unescape(m.group(1)).strip() if m else ""
 
 
+# 상세요강을 별도 주소로 띄우는 채용 사이트: 공고 주소 → 상세요강 주소
+DETAIL = [
+    (r"^https?://(?:[\w-]+\.)?jobkorea\.co\.kr/Recruit/GI_Read/(\d+)", "https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno={}"),
+    (r"^https?://(?:[\w-]+\.)?incruit\.com/jobdb_info/jobpost\.asp\?(?:[^#]*&)?job=(\d+)", "https://job.incruit.com/s_common/jobpost/jobpostcont.asp?job={}"),
+    (r"^https?://(?:[\w-]+\.)?catch\.co\.kr/NCS/(?:RecruitInfoDetails|RecruitZoomView)/(\d+)", "https://www.catch.co.kr/controls/recruitDetail/{}"),
+]
+
+
+def board(url):
+    detail_url = next(d.format(m.group(1)) for p, d in DETAIL for m in [re.search(p, url, re.I)] if m)
+    page = http(url)
+    try:
+        raw = drop_hidden(re.sub(r"<!--.*?-->", "", http(detail_url, headers={"Referer": url}), flags=re.S))
+    except (OSError, HTTPException):  # 상세요강만 막히거나 끊겨도 공고 화면은 살린다
+        raw = ""
+    detail, note = strip_html(raw), ""
+    # ponytail: 글자가 150자 이상이고 업무와 자격을 가리키는 낱말이 있어야 상세요강으로 본다.
+    # 실제 공고 22건에서 이미지·빈 화면과 글자 공고가 이 기준으로 갈렸다
+    if not (len(re.sub(r"[\W_]+", "", detail)) >= 150
+            and not re.search(r"(불러올|찾을|확인할|이용할|볼) 수 (없|있)습니다|종료된 (채용)?공고", detail[:300])
+            and re.search(r"업무|직무|responsib|duties|what you", detail, re.I)
+            and re.search(r"자격|경력|학력|우대|qualific|require|experience", detail, re.I)):
+        if not detail.strip("- \n") and "<img" not in raw.lower() and len(strip_html(page)) < 300:
+            fail(url, "공고 화면과 상세요강이 모두 비어 있음")
+        note = "상세요강을 글자로 읽지 못함(이미지일 수 있음) — 판정에 \"잠정\"을 붙이고 상세요강 붙여넣기를 요청할 것"
+    elif "<img" in raw.lower():
+        note = "상세요강에 이미지도 있음 — 아래 글자에 담당업무나 자격요건이 없으면 \"잠정\"을 붙이고 붙여넣기를 요청할 것"
+    out(page_title(page), "", f"## 상세요강\n{detail}\n\n## 공고 화면\n{strip_html(page)}", url, "board(detail)", note=note)
+
+
 def generic(url):
     page = http(url)
     nd = next_data(page)
@@ -266,6 +331,7 @@ ROUTES = [
     (r"greenhouse\.io/[^/]+/jobs/\d+|[?&]gh_jid=", greenhouse),
     (r"jobs\.ashbyhq\.com/", ashby),
     (r"career\.greetinghr\.com/", greeting),
+    ("(?i)" + "|".join(p for p, _ in DETAIL), board),
 ]
 
 
