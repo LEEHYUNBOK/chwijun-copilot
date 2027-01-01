@@ -25,6 +25,13 @@ Claude Code 안에서 세 줄이면 끝난다. 세 번째 명령(온보딩)은 �
 
 ![설치](images/01-install.png)
 
+**업데이트:** 터미널에서 아래 두 줄을 실행하고 Claude Code를 다시 켠다. 위키와 지원현황은 플러그인 밖에 있어 그대로 남는다.
+
+```bash
+claude plugin marketplace update chwijun-copilot
+claude plugin update chwijun-copilot@chwijun-copilot
+```
+
 로컬에서 클론해 테스트하려면 설치 대신 `claude --plugin-dir /path/to/chwijun-copilot`로 실행하면 된다.
 
 ## 2. 첫 대화 — 뭘 할 수 있나
